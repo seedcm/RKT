@@ -5,7 +5,7 @@
 //! DMG, NES -> APU, PC Speaker -> SN76489. The file contains real chip
 //! register writes and sample-accurate waits at 44.1 kHz.
 
-use crate::song::{CellNote, Effect, Instrument, Song, SynthType, CHANNELS, ROWS};
+use crate::song::{CellNote, Effect, Instrument, Song, SynthType, CHANNELS};
 use crate::synth::midi_to_freq;
 use std::collections::HashSet;
 use std::fs;
@@ -601,13 +601,15 @@ fn build_vgm_data(song: &Song) -> (Vec<u8>, u32) {
 
     for (order_idx, &slot) in song.order.iter().take(128).enumerate() {
         let pat = song.patterns.get(slot).cloned().unwrap_or_default();
-        let row_limit = song.section_rows_at(order_idx).min(ROWS);
+        let row_limit = song.section_rows_at(order_idx);
+        let pat_len = pat.rows.len().max(1);
         for row in 0..row_limit {
-            let speed = song.speed_at(order_idx, row).clamp(1, 16) as u32;
+            let pat_row = row % pat_len;
+            let speed = song.speed_at(order_idx, pat_row).clamp(1, 16) as u32;
             for tick in 0..speed {
                 if tick == 0 {
                     for ch_i in 0..CHANNELS {
-                        let cell = pat.rows[row][ch_i];
+                        let cell = pat.rows[pat_row][ch_i];
                         match cell.note {
                             CellNote::Note(midi) => {
                                 let inst_idx = cell

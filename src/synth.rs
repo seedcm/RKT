@@ -447,9 +447,6 @@ impl Renderer {
             self.need_advance = false;
             self.tick_remaining = 0.0;
         }
-        if self.row >= ROWS {
-            self.row = 0;
-        }
         let limit = song.section_rows_at(self.order_pos).max(1);
         if self.row >= limit {
             self.row = 0;
@@ -473,6 +470,23 @@ impl Renderer {
         self.finished
     }
 
+    fn pattern_row(&self) -> usize {
+        let pat_idx = self
+            .song
+            .order
+            .get(self.order_pos)
+            .copied()
+            .unwrap_or(0);
+        let len = self
+            .song
+            .patterns
+            .get(pat_idx)
+            .map(|p| p.rows.len())
+            .unwrap_or(ROWS)
+            .max(1);
+        self.row % len
+    }
+
     pub fn info(&self) -> PlayInfo {
         let pattern = self
             .song
@@ -484,7 +498,7 @@ impl Renderer {
         PlayInfo {
             playing: !self.finished && !self.ending,
             order_pos: self.order_pos,
-            row: self.row.min(ROWS - 1),
+            row: self.pattern_row(),
             pattern,
             finished: self.finished,
         }
@@ -504,7 +518,7 @@ impl Renderer {
             return;
         }
         let pat_idx = self.song.order[self.order_pos].min(self.song.patterns.len() - 1);
-        let row = self.row.min(ROWS - 1);
+        let row = self.pattern_row();
         let cells: Vec<Cell> = self.song.patterns[pat_idx].rows.get(row).cloned().unwrap_or_default();
         for ch_i in 0..CHANNELS {
             if self.song.channel_is_muted(ch_i) {
@@ -621,7 +635,7 @@ impl Renderer {
             self.tick_in_row += 1;
             let row_speed = self
                 .song
-                .speed_at(self.order_pos, self.row.min(ROWS - 1))
+                .speed_at(self.order_pos, self.pattern_row())
                 .max(1) as u32;
             if self.tick_in_row >= row_speed {
                 self.tick_in_row = 0;
@@ -798,6 +812,45 @@ mod tests {
         }
         assert!(reached_order2, "renderer should advance after section row limit");
         assert!(max_row < 4, "renderer played past section row count: {max_row}");
+    }
+
+    #[test]
+    fn renderer_loops_pattern_when_section_rows_exceed_pattern() {
+        use crate::song::Section;
+        let mut song = Song::new();
+        song.bpm = 300;
+        song.speed = 1;
+        song.loop_song = false;
+        song.order = vec![0, 0];
+        song.sections.push(Section {
+            name: "Long".into(),
+            order: 0,
+            speed: None,
+            rows: (ROWS + 8) as u16,
+        });
+        song.sections.push(Section {
+            name: "Short".into(),
+            order: 1,
+            speed: None,
+            rows: 1,
+        });
+        let mut r = Renderer::new_for_export(song, 44_100.0);
+        let mut frames = 0usize;
+        let mut max_row = 0usize;
+        let mut reached_order2 = false;
+        for _ in 0..120_000 {
+            let info = r.info();
+            max_row = max_row.max(info.row);
+            frames += 1;
+            if info.order_pos == 1 {
+                reached_order2 = true;
+                break;
+            }
+            let _ = r.next_frame_detailed();
+        }
+        assert!(reached_order2, "should advance after 72 rows");
+        assert_eq!(max_row, ROWS - 1, "should loop through the 64-row pattern");
+        assert!(frames > 25_000, "should play more than 64 rows (played {frames} frames)");
     }
 
     #[test]

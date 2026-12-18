@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 pub const CHANNELS: usize = 8;
 pub const ROWS: usize = 64;
+/// Maximum playback rows per section; rows above ROWS repeat the pattern.
+pub const MAX_SECTION_ROWS: usize = 1024;
 pub const MAX_ORDER: usize = 128;
 pub const MAX_PATTERNS: usize = 128;
 
@@ -555,7 +557,8 @@ pub struct Section {
     /// Optional section-wide speed override (ticks per row, 1..=16).
     #[serde(default)]
     pub speed: Option<u16>,
-    /// Number of pattern rows played for this section/order slot (1..=ROWS).
+    /// Number of rows played for this section/order slot (1..=MAX_SECTION_ROWS).
+    /// Values above ROWS loop the 64-row pattern.
     #[serde(default = "default_section_rows")]
     pub rows: u16,
 }
@@ -640,7 +643,7 @@ impl Song {
         self.section_at_order(order)
             .map(|s| s.rows as usize)
             .unwrap_or(ROWS)
-            .clamp(1, ROWS)
+            .clamp(1, MAX_SECTION_ROWS)
     }
 
     pub fn speed_at(&self, order_pos: usize, row: usize) -> u16 {
@@ -773,7 +776,7 @@ impl Song {
         for sec in &mut self.sections {
             sec.order = sec.order.min(last_order);
             sec.speed = sec.speed.map(|s| s.clamp(1, 16));
-            sec.rows = sec.rows.clamp(1, ROWS as u16);
+            sec.rows = sec.rows.clamp(1, MAX_SECTION_ROWS as u16);
             if sec.name.trim().is_empty() {
                 sec.name = "Section".into();
             }
@@ -1114,12 +1117,14 @@ mod tests {
             rows: 8,
         });
         assert_eq!(song.section_rows_at(0), 8);
+        song.sections[0].rows = 128;
+        assert_eq!(song.section_rows_at(0), 128);
         song.sections[0].rows = 0;
         song.clamp();
         assert_eq!(song.sections[0].rows, 1);
-        song.sections[0].rows = 255;
+        song.sections[0].rows = 2000;
         song.clamp();
-        assert_eq!(song.sections[0].rows, ROWS as u16);
+        assert_eq!(song.sections[0].rows, MAX_SECTION_ROWS as u16);
     }
 
     #[test]

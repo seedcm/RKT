@@ -5,7 +5,7 @@ use crate::audio::AudioHandle;
 use crate::export::{save_project, write_it, write_mod, write_mp3, write_wav, write_xm};
 use crate::i18n::Lang;
 use crate::import::{import_file, supported_formats_hint, FileFormat};
-use crate::song::{Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, ROWS};
+use crate::song::{Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, MAX_SECTION_ROWS, ROWS};
 use crate::synth::{midi_to_freq, PlayInfo};
 use crate::shortcuts;
 use crate::theme::Theme;
@@ -850,8 +850,8 @@ impl App {
                 let rows_text = format!(
                     "{} {}/{}",
                     self.tr("ROWS", "行数"),
-                    sec.rows.clamp(1, ROWS as u16),
-                    ROWS
+                    sec.rows.clamp(1, MAX_SECTION_ROWS as u16),
+                    MAX_SECTION_ROWS
                 );
                 let text = format!(
                     " {:<2}  {} {:02} · Pattern {:02} · {} · {} · {}{}",
@@ -1264,13 +1264,13 @@ impl App {
             return false;
         };
         let name = sec.name.clone();
-        let cur = sec.rows.clamp(1, ROWS as u16) as i32;
-        let next = (cur + if delta > 0 { 1 } else { -1 }).clamp(1, ROWS as i32);
+        let cur = sec.rows.clamp(1, MAX_SECTION_ROWS as u16) as i32;
+        let next = (cur + if delta > 0 { 1 } else { -1 }).clamp(1, MAX_SECTION_ROWS as i32);
         if next == cur {
-            if next >= ROWS as i32 {
+            if next >= MAX_SECTION_ROWS as i32 {
                 self.set_msg_bi(
-                    format!("Section '{name}' rows: max {ROWS}"),
-                    format!("章节 '{name}' 行数：已达最大 {ROWS} 行"),
+                    format!("Section '{name}' rows: max {MAX_SECTION_ROWS}"),
+                    format!("章节 '{name}' 行数：已达最大 {MAX_SECTION_ROWS} 行"),
                 );
             } else {
                 self.set_msg_bi(
@@ -1285,8 +1285,8 @@ impl App {
         }
         self.sync_song();
         let (en, zh) = (
-            format!("Section '{name}' rows: {next}/{ROWS}"),
-            format!("章节 '{name}' 行数：{next}/{ROWS}"),
+            format!("Section '{name}' rows: {next}/{MAX_SECTION_ROWS}"),
+            format!("章节 '{name}' 行数：{next}/{MAX_SECTION_ROWS}"),
         );
         self.record_history(en.clone(), zh.clone());
         self.set_msg_bi(en, zh);
@@ -2847,11 +2847,18 @@ impl App {
         if let Some(sec) = self.song.sections.iter().find(|s| s.order == self.order_slot) {
             spans.push(sep());
             spans.push(Span::styled(format!("§ {}", sec.name), theme.accent_style()));
-            let rows = sec.rows.clamp(1, ROWS as u16);
+            let rows = sec.rows.clamp(1, MAX_SECTION_ROWS as u16);
             if rows != ROWS as u16 {
+                let suffix = if rows as usize > ROWS { " (循环)" } else { "" };
+                let suffix_en = if rows as usize > ROWS { " (loop)" } else { "" };
                 spans.push(sep());
                 spans.push(Span::styled(
-                    format!("{} {}/{}", self.tr("SECTION ROWS", "章节行数"), rows, ROWS),
+                    format!(
+                        "{} {}{}",
+                        self.tr("SECTION ROWS", "章节行数"),
+                        rows,
+                        if self.lang.is_zh() { suffix } else { suffix_en }
+                    ),
                     theme.tab_selected_style(),
                 ));
             }
@@ -3446,7 +3453,7 @@ impl App {
             format!(
                 "{}/{}",
                 self.song.section_rows_at(self.order_slot),
-                ROWS
+                MAX_SECTION_ROWS
             )
         } else {
             self.tr("no section", "无章节").into()
@@ -4720,9 +4727,14 @@ mod tests {
         assert!(app.adjust_current_section_rows(1));
         assert_eq!(app.song.sections[0].rows, ROWS as u16);
         assert_eq!(app.history.len(), 3);
+        assert!(app.adjust_current_section_rows(1));
+        assert_eq!(app.song.sections[0].rows, (ROWS + 1) as u16);
+        assert_eq!(app.history.len(), 4);
+        app.song.sections[0].rows = MAX_SECTION_ROWS as u16;
+        let before = app.history.len();
         assert!(!app.adjust_current_section_rows(1));
-        assert_eq!(app.song.sections[0].rows, ROWS as u16);
-        assert_eq!(app.history.len(), 3, "clamped change must not add history");
+        assert_eq!(app.song.sections[0].rows, MAX_SECTION_ROWS as u16);
+        assert_eq!(app.history.len(), before, "clamped change must not add history");
     }
 
     #[test]
