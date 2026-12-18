@@ -52,6 +52,7 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     zsxdcvgbhnjm     piano notes, current octave / 当前八度
     q2w3er5t6y7u     piano notes, one octave up / 高八度
     1-7               jianpu notes C..B / 简谱音符
+    # / b             jianpu sharp/flat prefix before 1-7 / 简谱升降号前缀
     0                note off (OFF) / 休止
     Enter            audition selected cell / 试听当前格
     Ctrl+Enter       audition whole row / 试听整行

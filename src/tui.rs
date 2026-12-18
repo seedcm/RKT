@@ -165,6 +165,8 @@ struct App {
     dirty: bool,
     file_prompt: Option<FilePrompt>,
     input_mode: InputMode,
+    jianpu_accidental: i8,
+    follow_playhead: bool,
     show_sections: bool,
     section_selected: usize,
     section_scroll: usize,
@@ -226,6 +228,8 @@ impl App {
             dirty: false,
             file_prompt: None,
             input_mode: InputMode::Piano,
+            jianpu_accidental: 0,
+            follow_playhead: true,
             show_sections: false,
             section_selected: 0,
             section_scroll: 0,
@@ -268,9 +272,11 @@ impl App {
             if op < self.song.order.len() {
                 self.order_slot = op;
             }
-            let row = self.last_info.row;
-            if row < ROWS {
-                self.cursor_row = row;
+            if self.follow_playhead {
+                let row = self.last_info.row;
+                if row < ROWS {
+                    self.cursor_row = row;
+                }
             }
         }
     }
@@ -521,6 +527,7 @@ impl App {
 
     fn toggle_input_mode(&mut self) {
         self.input_mode = self.input_mode.toggle();
+        self.jianpu_accidental = 0;
         let name = self.input_mode.label(self.lang).to_string();
         self.set_msg_bi(
             format!("Note input: {name}"),
@@ -1411,6 +1418,7 @@ impl App {
             self.set_msg_bi("Stopped".into(), "已停止".into());
         } else {
             self.order_slot = self.order_slot.min(self.song.order.len().saturating_sub(1));
+            self.follow_playhead = true;
             self.audio.play(self.order_slot, self.cursor_row);
             self.refresh_shared();
             let order = self.order_slot + 1;
@@ -1443,6 +1451,8 @@ impl App {
         self.pattern_scroll = 0;
         self.channel_scroll = 0;
         self.control_scroll = 0;
+        self.follow_playhead = true;
+        self.jianpu_accidental = 0;
     }
 
     fn default_new_json_path(&self) -> PathBuf {
@@ -1948,16 +1958,69 @@ impl App {
             ..Cell::default()
         }
         .note_text();
-        self.sync_song();
-        self.record_history(
-            format!("Note {note_text} · CH{} row {}", ch + 1, row + 1),
-            format!("输入音符 {note_text} · CH{} 第 {} 行", ch + 1, row + 1),
+        let (suffix_en, suffix_zh) = if self.song.channel_is_muted(ch) {
+            (" (channel muted)", "（通道已关闭）")
+        } else if !self.key_audition {
+            (" (key audition off)", "（按键发声已关）")
+        } else {
+            ("", "")
+        };
+        let (en, zh) = (
+            format!("Note {note_text} · CH{} row {}{suffix_en}", ch + 1, row + 1),
+            format!("输入音符 {note_text} · CH{} 第 {} 行{suffix_zh}", ch + 1, row + 1),
         );
+        self.sync_song();
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
         self.preview_note(midi);
         self.advance_row();
     }
 
+    fn note_midi_for_key(&mut self, c: char) -> Option<u8> {
+        let semi = match self.input_mode {
+            InputMode::Piano => key_to_semitone(c),
+            InputMode::Jianpu => jianpu_semitone(c),
+        }?;
+        let acc = if self.input_mode == InputMode::Jianpu {
+            self.jianpu_accidental
+        } else {
+            0
+        };
+        self.jianpu_accidental = 0;
+        Some((12 * (self.octave as i32 + 1) + semi as i32 + acc as i32).clamp(0, 127) as u8)
+    }
+
+    fn unmapped_note_key_hint(&mut self, c: char) {
+        if self.input_mode == InputMode::Jianpu {
+            self.set_msg_bi(
+                format!("Key '{c}' is not mapped in jianpu mode (1-7; #/b accidentals; Alt+J keyboard)"),
+                format!("键 '{c}' 未映射到简谱音符（1-7；#/b 升降号；Alt+J 切键盘）"),
+            );
+        } else {
+            self.set_msg_bi(
+                format!("Key '{c}' is not mapped (keyboard: zsxdcvgbhnjm / q2w3er5t6y7u; Alt+J jianpu)"),
+                format!("键 '{c}' 未映射到键盘音符（键盘：zsxdcvgbhnjm / q2w3er5t6y7u；Alt+J 切简谱）"),
+            );
+        }
+    }
+
+    fn set_jianpu_accidental(&mut self, acc: i8) {
+        self.jianpu_accidental = acc;
+        if acc > 0 {
+            self.set_msg_bi(
+                "Jianpu sharp (#): enter 1-7".into(),
+                "简谱升号（#）：请输入 1-7".into(),
+            );
+        } else {
+            self.set_msg_bi(
+                "Jianpu flat (b): enter 1-7".into(),
+                "简谱降号（b）：请输入 1-7".into(),
+            );
+        }
+    }
+
     fn note_off(&mut self) {
+        self.jianpu_accidental = 0;
         let row = self.cursor_row;
         let ch = self.cursor_ch;
         let pat = self.pattern_index();
@@ -1966,14 +2029,17 @@ impl App {
             cell.inst = None;
         }
         self.sync_song();
-        self.record_history(
+        let (en, zh) = (
             format!("OFF · CH{} row {}", ch + 1, row + 1),
             format!("OFF · CH{} 第 {} 行", ch + 1, row + 1),
         );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
         self.advance_row();
     }
 
     fn clear_cell(&mut self) {
+        self.jianpu_accidental = 0;
         let row = self.cursor_row;
         let ch = self.cursor_ch;
         let pat = self.pattern_index();
@@ -1981,10 +2047,12 @@ impl App {
             cell.clear();
         }
         self.sync_song();
-        self.record_history(
+        let (en, zh) = (
             format!("Clear cell · CH{} row {}", ch + 1, row + 1),
             format!("清除单元格 · CH{} 第 {} 行", ch + 1, row + 1),
         );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
     }
 
     fn cycle_effect(&mut self) {
@@ -2468,6 +2536,7 @@ impl App {
                     Focus::Control => Focus::History,
                     Focus::History => Focus::Pattern,
                 };
+                self.jianpu_accidental = 0;
                 return true;
             }
             KeyCode::Esc => {
@@ -2485,30 +2554,41 @@ impl App {
         }
 
         match self.focus {
-            Focus::Pattern => match key.code {
-                KeyCode::Up => self.cursor_row = self.cursor_row.saturating_sub(1),
-                KeyCode::Down => self.cursor_row = (self.cursor_row + 1).min(ROWS - 1),
-                KeyCode::Left => self.cursor_ch = self.cursor_ch.saturating_sub(1),
-                KeyCode::Right => self.cursor_ch = (self.cursor_ch + 1).min(CHANNELS - 1),
-                KeyCode::PageUp => self.cursor_row = self.cursor_row.saturating_sub(16),
-                KeyCode::PageDown => self.cursor_row = (self.cursor_row + 16).min(ROWS - 1),
-                KeyCode::Home => self.cursor_row = 0,
-                KeyCode::End => self.cursor_row = ROWS - 1,
-                KeyCode::Delete => self.clear_cell(),
-                KeyCode::Char('0') => self.note_off(),
-                KeyCode::Char('f') | KeyCode::Char('F') => self.cycle_effect(),
-                KeyCode::Char(c) => {
-                    let semi = match self.input_mode {
-                        InputMode::Piano => key_to_semitone(c),
-                        InputMode::Jianpu => jianpu_semitone(c),
-                    };
-                    if let Some(semi) = semi {
-                        let midi = (12 * (self.octave as i32 + 1) + semi as i32).clamp(0, 127) as u8;
-                        self.enter_note(midi);
-                    }
+            Focus::Pattern => {
+                if self.last_info.playing && self.follow_playhead {
+                    self.follow_playhead = false;
                 }
-                _ => {}
-            },
+                match key.code {
+                    KeyCode::Up => self.cursor_row = self.cursor_row.saturating_sub(1),
+                    KeyCode::Down => self.cursor_row = (self.cursor_row + 1).min(ROWS - 1),
+                    KeyCode::Left => self.cursor_ch = self.cursor_ch.saturating_sub(1),
+                    KeyCode::Right => self.cursor_ch = (self.cursor_ch + 1).min(CHANNELS - 1),
+                    KeyCode::PageUp => self.cursor_row = self.cursor_row.saturating_sub(16),
+                    KeyCode::PageDown => self.cursor_row = (self.cursor_row + 16).min(ROWS - 1),
+                    KeyCode::Home => self.cursor_row = 0,
+                    KeyCode::End => self.cursor_row = ROWS - 1,
+                    KeyCode::Delete => self.clear_cell(),
+                    KeyCode::Char('0') => self.note_off(),
+                    KeyCode::Char('f') | KeyCode::Char('F') => {
+                        self.jianpu_accidental = 0;
+                        self.cycle_effect();
+                    }
+                    KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
+                        self.set_jianpu_accidental(1);
+                    }
+                    KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
+                        self.set_jianpu_accidental(-1);
+                    }
+                    KeyCode::Char(c) => {
+                        if let Some(midi) = self.note_midi_for_key(c) {
+                            self.enter_note(midi);
+                        } else {
+                            self.unmapped_note_key_hint(c);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             Focus::Control => match key.code {
                 KeyCode::Up => {
                     self.control_row = if self.control_row == 0 { CONTROL_COUNT - 1 } else { self.control_row - 1 };
@@ -2518,14 +2598,37 @@ impl App {
                 KeyCode::Right => self.adjust_control(1),
                 KeyCode::Home => self.control_row = 0,
                 KeyCode::End => self.control_row = CONTROL_COUNT - 1,
+                KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
+                    self.set_jianpu_accidental(1);
+                }
+                KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
+                    self.set_jianpu_accidental(-1);
+                }
                 KeyCode::Char(c) => {
-                    let semi = match self.input_mode {
-                        InputMode::Piano => key_to_semitone(c),
-                        InputMode::Jianpu => jianpu_semitone(c),
-                    };
-                    if let Some(semi) = semi {
-                        let midi = (12 * (self.octave as i32 + 1) + semi as i32).clamp(0, 127) as u8;
-                        self.preview_note(midi);
+                    if let Some(midi) = self.note_midi_for_key(c) {
+                        let note = Cell {
+                            note: CellNote::Note(midi),
+                            ..Cell::default()
+                        }
+                        .note_text();
+                        let muted = self.song.channel_is_muted(self.cursor_ch);
+                        if muted {
+                            self.set_msg_bi(
+                                format!("Channel {} is muted; preview skipped (Tab to Pattern to edit)", self.cursor_ch + 1),
+                                format!("通道 {} 已关闭，未试听（Tab 返回编曲输入）", self.cursor_ch + 1),
+                            );
+                        } else if !self.key_audition {
+                            self.set_msg_bi(
+                                format!("Key audition is off; key {note} preview skipped (Alt+P; Tab to Pattern to edit)"),
+                                format!("按键发声已关闭，未试听 {note}（Alt+P 开启；Tab 返回编曲输入）"),
+                            );
+                        } else {
+                            self.preview_note(midi);
+                            self.set_msg_bi(
+                                format!("Preview {note} · CH{} (Tab to Pattern to edit)", self.cursor_ch + 1),
+                                format!("试听 {note} · CH{}（Tab 返回编曲输入）", self.cursor_ch + 1),
+                            );
+                        }
                     }
                 }
                 _ => {}
@@ -2551,6 +2654,37 @@ impl App {
                 }
                 KeyCode::Enter => {
                     self.apply_selected_history();
+                }
+                KeyCode::Char('0') => {
+                    self.focus = Focus::Pattern;
+                    self.note_off();
+                }
+                KeyCode::Char('f') | KeyCode::Char('F') => {
+                    self.focus = Focus::Pattern;
+                    self.cycle_effect();
+                }
+                KeyCode::Delete => {
+                    self.focus = Focus::Pattern;
+                    self.clear_cell();
+                }
+                KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
+                    self.focus = Focus::Pattern;
+                    self.set_jianpu_accidental(1);
+                }
+                KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
+                    self.focus = Focus::Pattern;
+                    self.set_jianpu_accidental(-1);
+                }
+                KeyCode::Char(c) => {
+                    if let Some(midi) = self.note_midi_for_key(c) {
+                        self.focus = Focus::Pattern;
+                        if self.last_info.playing && self.follow_playhead {
+                            self.follow_playhead = false;
+                        }
+                        self.enter_note(midi);
+                    } else {
+                        self.unmapped_note_key_hint(c);
+                    }
                 }
                 _ => {}
             },
@@ -2993,7 +3127,7 @@ impl App {
         }
         let max_scroll = ROWS.saturating_sub(visible_rows);
         let playing_here = self.last_info.playing && self.last_info.order_pos == self.order_slot;
-        if playing_here {
+        if playing_here && self.follow_playhead {
             let pr = self.last_info.row.min(ROWS - 1);
             self.cursor_row = pr;
             self.pattern_scroll = pr.saturating_sub(visible_rows / 2).min(max_scroll);
@@ -4599,6 +4733,104 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn every_documented_note_key_inserts_in_both_input_modes() {
+        let piano_lower = ['z', 's', 'x', 'd', 'c', 'v', 'g', 'b', 'h', 'n', 'j', 'm'];
+        let piano_upper = ['q', '2', 'w', '3', 'e', 'r', '5', 't', '6', 'y', '7', 'u'];
+        let jianpu = ['1', '2', '3', '4', '5', '6', '7'];
+        for (mode, keys) in [
+            (InputMode::Piano, piano_lower.iter().chain(piano_upper.iter()).copied().collect::<Vec<_>>()),
+            (InputMode::Jianpu, jianpu.to_vec()),
+        ] {
+            let mut app = App::new(Song::new(), true, Lang::Zh);
+            app.focus = Focus::Pattern;
+            app.input_mode = mode;
+            app.cursor_row = 0;
+            for (i, c) in keys.iter().enumerate() {
+                app.cursor_row = 0;
+                app.cursor_ch = i % CHANNELS;
+                let before = app.history.len();
+                assert!(app.handle_key(key(KeyCode::Char(*c))), "key {c} not handled");
+                assert!(app.history.len() > before, "key {c} did not record a note");
+                let cell = app.song.patterns[0].rows[0][i % CHANNELS];
+                assert!(matches!(cell.note, CellNote::Note(_)), "key {c} did not insert note in {mode:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn uppercase_note_keys_insert_too() {
+        for c in ['Z', 'S', 'X', 'D', 'C', 'V', 'G', 'B', 'H', 'N', 'J', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U'] {
+            let mut app = App::new(Song::new(), true, Lang::Zh);
+            app.focus = Focus::Pattern;
+            app.input_mode = InputMode::Piano;
+            let k = KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT);
+            app.handle_key(k);
+            assert!(
+                matches!(app.song.patterns[0].rows[0][0].note, CellNote::Note(_)),
+                "uppercase key {c} did not insert"
+            );
+        }
+    }
+
+    #[test]
+    fn jianpu_sharp_flat_accidentals_insert_and_reset() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.input_mode = InputMode::Jianpu;
+        app.cursor_row = 0;
+        app.cursor_ch = 0;
+        app.handle_key(key(KeyCode::Char('#')));
+        app.handle_key(key(KeyCode::Char('1')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(61));
+        app.handle_key(key(KeyCode::Char('b')));
+        app.handle_key(key(KeyCode::Char('7')));
+        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(70));
+        app.handle_key(key(KeyCode::Char('1')));
+        assert_eq!(app.song.patterns[0].rows[2][0].note, CellNote::Note(60));
+        assert_eq!(app.jianpu_accidental, 0);
+    }
+
+    #[test]
+    fn history_focus_note_key_switches_to_pattern_and_inserts() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::History;
+        app.handle_key(key(KeyCode::Char('z')));
+        assert_eq!(app.focus, Focus::Pattern);
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
+        assert!(app.history.len() > 1);
+    }
+
+    #[test]
+    fn control_focus_note_key_previews_without_editing() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Control;
+        app.key_audition = true;
+        app.handle_key(key(KeyCode::Char('z')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Empty);
+        assert_eq!(app.history.len(), 1);
+    }
+
+    #[test]
+    fn pattern_note_entry_during_playback_stops_follow_without_losing_notes() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.last_info.playing = true;
+        app.follow_playhead = true;
+        app.cursor_row = 0;
+        app.cursor_ch = 0;
+        app.handle_key(key(KeyCode::Char('z')));
+        assert!(!app.follow_playhead);
+        app.handle_key(key(KeyCode::Char('x')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
+        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(62));
+        assert_eq!(app.history.len(), 3);
+    }
 
     #[test]
     fn keymap_covers_lower_and_upper_rows() {

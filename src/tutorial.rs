@@ -67,7 +67,7 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+Enter — 试听当前整行全部通道的输出音频
   zsxdcvgbhnjm — 键盘模式：当前八度 C..B
   q2w3er5t6y7u — 键盘模式：高一个八度 C..B
-  1-7 — 简谱模式：当前八度 C D E F G A B
+  1-7 — 简谱模式：当前八度 C D E F G A B；# / b 前缀输入升 / 降号（如 #1、b3）
   Alt+J — 切换 键盘音符 ↔ 简谱 1-7
   0 — 写入 OFF（休止 / 断音）
   Delete — 清空当前光标单元格
@@ -94,6 +94,7 @@ const ZH: &[(&str, &str)] = &[
   · 第 26-33 项“通道 1-8 关闭”：开 = 关闭不发声，关 = 正常发声
   · 第 34 项“当前行速度”：跟随章节/全局 / 1..16 ticks/行（也可按 Alt+T 循环）
   · 第 35 项“当前章节速度”：跟随全局 / 1..16 ticks/行（当前 order 无章节时显示“无章节”）
+  · 歌曲与乐器面板中按音符键仅用于试听（按键发声开启时）并给出提示；要写入音符请按 Tab 回到编曲面板
   · 第 36 项“当前章节行数”：1..1024 行（默认 64；超过 64 行循环 64 行 Pattern；当前 order 无章节时显示“无章节”；也可用 Alt+8 / Alt+9 调整）
   · 章节行数限制该 order 槽位播放的行数（超过 64 行按 Pattern 循环）；播放、WAV/MP3/VGM 渲染与试听遵循该限制，MOD/XM/IT 保持标准 64 行格式
   · 速度优先级：行速度 > 章节速度 > 全局 Speed；顶部 SPD 在覆盖时高亮并显示 (行)/(章节)
@@ -102,6 +103,7 @@ const ZH: &[(&str, &str)] = &[
   · 底栏左侧直接显示全局快捷键；右侧以标签展示各分类；按 Alt+1…Alt+7 打开对应分类小窗，完整列表按 Ctrl+T 查看。
 
 历史记录面板（歌曲与乐器下方）：
+  · 在历史面板按音符键（键盘或简谱）会自动切回编曲面板并输入音符；
   Tab — 切换焦点：编曲 → 歌曲与乐器 → 历史记录
   ↑ / ↓ — 选择历史步骤（PgUp/PgDn 快速移动，Home/End 最早/最新）
   Enter — 回溯到选中的历史步骤（类似撤回；后续已执行记录保留并灰色显示）
@@ -175,6 +177,9 @@ Pattern 与 Order：
     优先级 行速度 > 章节速度 > 全局 Speed（1..16 ticks/行）。
   · 章节行数：Alt+8 / Alt+9（章节面板中作用于选中章节）或设置第 36 项调整当前章节
     播放行数（1..1024，默认 64）；超过 64 行按 64 行 Pattern 循环播放；超出章节行数的行不播放。
+  · 播放中手动移动光标或输入音符会暂停“光标跟随播放头”，避免实时输入丢音；重新播放恢复跟随。
+  · 在历史面板按音符键会自动切回编曲面板并输入；歌曲与乐器面板按音符键仅试听并给出提示。
+  · 简谱模式支持 # / b 升降号前缀（先按前缀再按 1-7，例如 #1=C#、b3=Eb）。
   · 所有编辑会即时同步到正在运行的播放/合成线程。"#,
     ),
     (
@@ -327,8 +332,8 @@ Pattern 与 Order：
     Alt+X 删除当前 order 章节；Alt+8 / Alt+9 减少 / 增加当前章节行数；修改立即生效并标记工程已修改。
 简谱输入模式：
   · Alt+J 在“键盘音符”和“简谱 1-7”之间切换，顶栏会显示当前输入模式。
-  · 简谱模式：1-7 = 当前八度的 C D E F G A B；0 = OFF/休止；8 / 9 调整八度；
-    Delete 清除当前格；f 切换效果。
+  · 简谱模式：1-7 = 当前八度的 C D E F G A B；可先按 # 或 b 再按 1-7 输入升 / 降号
+    （如 #1 = C#、b7 = Bb/A#）；0 = OFF/休止；8 / 9 调整八度；Delete 清除当前格；f 切换效果。
   · 键盘模式：保留 ZSXDCVGBHNJM / Q2W3ER5T6Y7U 两排钢琴键位。
 按键发声与即时预听：
   · 按键发声开关默认开启。按 Alt+P，或在“歌曲与乐器”面板选择第 16 项“按键发声”，
@@ -438,7 +443,7 @@ Pattern panel:
   Ctrl+Enter — audition all channels in the current row
   zsxdcvgbhnjm — piano mode: C..B in current octave
   q2w3er5t6y7u — piano mode: C..B one octave higher
-  1-7 — jianpu mode: C D E F G A B in current octave
+  1-7 — jianpu mode: C D E F G A B in current octave; prefix # / b for sharp/flat (e.g. #1, b3)
   Alt+J — toggle piano keys <-> jianpu 1-7
   0 — write OFF (note off/release)
   Delete — clear current cursor cell
@@ -465,6 +470,8 @@ Song & Instrument panel:
   · 26th-33rd "Channel 1-8 mute": on = muted/silent, off = normal sound
   · 34th "Row speed": follow section/global / 1..16 ticks/row (or Alt+T cycles it)
   · 35th "Section speed": follow global / 1..16 ticks/row (shows "no section" if none)
+  · In the Song & Instrument panel, note keys only audition (when Key audition is on) with a hint;
+    press Tab back to Pattern to write notes
   · 36th "Section rows": 1..1024 rows (default 64; >64 loops the 64-row Pattern; shows "no section" if none; Alt+8 / Alt+9 also works)
   · Section rows limit how many rows that order slot plays (>64 loops the Pattern); playback, WAV/MP3/VGM and audition honor it;
     MOD/XM/IT keep standard fixed 64-row patterns
@@ -475,6 +482,7 @@ Song & Instrument panel:
   · Footer directly shows global shortcuts on the left; category tags [Alt+1 File]…[Alt+7 Help] open group popups; Ctrl+T opens the full reference.
 
 History panel (below Song & Instrument):
+  · Note keys (keyboard or jianpu) switch focus to Pattern and insert notes;
   Tab — cycle focus: Pattern -> Song & Instrument -> History
   Up / Down — select history step (PgUp/PgDn fast, Home/End oldest/newest)
   Enter — roll back to selected step (later executed records remain grayed and selectable)
@@ -545,6 +553,10 @@ Pattern & Order:
   · A pattern is 64 rows x 8 channels; the order list defines playback sequence.
   · Section rows: Alt+8 / Alt+9 (or setting 36) changes how many rows the current section plays
     (1..1024, default 64); rows above 64 loop the 64-row Pattern; rows past the limit are not played.
+  · Moving the cursor or entering notes during playback pauses playhead-follow for the cursor so live
+    input is not lost; pressing Space to start playback again re-enables follow.
+  · In the History panel note keys switch back to Pattern and insert; in Song & Instrument note keys
+    only preview with a hint. Jianpu mode supports # / b sharp/flat prefixes (#1 = C#, b3 = Eb).
   · Ctrl+N adds an empty pattern; Ctrl+D duplicates the current pattern.
   · l toggles song loop; playback starts from the cursor row in the current order.
   · Speed overrides: Alt+T cycles current row speed; Ctrl+B section manager Left/Right
@@ -700,8 +712,8 @@ Import behaviour:
     Alt+X deletes it; Alt+8 / Alt+9 decrease / increase current section rows; changes apply live and mark modified.
 Jianpu (numbered notation) input:
   · Alt+J toggles between piano keys and jianpu 1-7; the header shows the current mode.
-  · Jianpu mode: 1-7 = C D E F G A B in the current octave; 0 = OFF; 8 / 9 change octave;
-    Delete clears the cell; f cycles effects.
+  · Jianpu mode: 1-7 = C D E F G A B in the current octave; prefix # or b before 1-7 for
+    sharp / flat (e.g. #1 = C#, b7 = Bb/A#); 0 = OFF; 8 / 9 change octave; Delete clears; f effects.
   · Piano mode keeps ZSXDCVGBHNJM / Q2W3ER5T6Y7U key mappings.
 Key audition & live preview:
   · Key audition is on by default. Press Alt+P, or choose the 16th "Key audition" setting in

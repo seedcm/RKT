@@ -935,6 +935,21 @@ mod tests {
     }
 
     #[test]
+    fn every_default_instrument_sounds_across_playable_note_range() {
+        for inst in crate::song::default_instruments() {
+            for midi in (24u8..=119).step_by(1) {
+                let mut ch = Channel::default();
+                ch.trigger(midi, inst.clone(), Effect::None);
+                let mut peak = 0.0_f32;
+                for _ in 0..512 {
+                    peak = peak.max(ch.next_sample(44_100.0).abs());
+                }
+                assert!(peak > 1e-4, "silent preview: inst={} midi={midi}", inst.name);
+            }
+        }
+    }
+
+    #[test]
     fn every_synth_engine_makes_sound() {
         for synth in crate::song::ALL_SYNTHS {
             let mut inst = Instrument::new("engine-test", synth);
