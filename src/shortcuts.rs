@@ -79,10 +79,12 @@ pub fn groups(lang: Lang) -> Vec<Group> {
             Group {
                 title: "章节与歌曲设置",
                 rows: vec![
-                    ("Ctrl+B", "打开章节面板（内部：↑↓ 选择 · Enter 跳转 · ←/→ 章节速度 · n 新增 · r 重命名 · d 删除 · Esc 关闭）"),
+                    ("Ctrl+B", "打开章节面板（内部：↑↓ 选择 · Enter 跳转 · ←/→ 章节速度 · Alt+8/9 章节行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭）"),
                     ("Alt+N", "在当前 order 新增编曲章节"),
                     ("Alt+M", "重命名当前 order 的章节"),
                     ("Alt+X", "删除当前 order 的章节"),
+                    ("Alt+8", "减少当前章节行数（最短 1 行）"),
+                    ("Alt+9", "增加当前章节行数（最多 64 行）"),
                     ("Alt+G", "循环切换全局引擎（跟随乐器 / 18 种引擎）"),
                     ("Alt+E", "循环切换当前光标通道的引擎（跟随全局 / 乐器 / 18 种引擎）"),
                     ("Alt+D", "关闭 / 启用当前光标通道（关闭后不发声）"),
@@ -198,10 +200,12 @@ pub fn groups(lang: Lang) -> Vec<Group> {
             Group {
                 title: "Sections & Song Settings",
                 rows: vec![
-                    ("Ctrl+B", "section manager (↑↓ select · Enter jump · ←/→ section speed · n add · r rename · d delete · Esc close)"),
+                    ("Ctrl+B", "section manager (↑↓ select · Enter jump · ←/→ section speed · Alt+8/9 section rows · n add · r rename · d delete · Esc close)"),
                     ("Alt+N", "add section at current order"),
                     ("Alt+M", "rename current order's section"),
                     ("Alt+X", "delete current order's section"),
+                    ("Alt+8", "decrease current section rows (min 1 row)"),
+                    ("Alt+9", "increase current section rows (max 64 rows)"),
                     ("Alt+G", "cycle global engine (follow instruments / 18 engines)"),
                     ("Alt+E", "cycle current cursor channel's engine (follow global/instrument / 18 engines)"),
                     ("Alt+D", "mute / unmute current cursor channel (silent when muted)"),

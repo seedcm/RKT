@@ -73,6 +73,7 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     Alt+E            cycle current channel engine / 当前通道引擎
     Alt+D            mute/unmute current channel / 关闭通道
     Alt+T            cycle current row speed override / 当前行速度
+    Alt+8 / Alt+9    decrease / increase current section rows (1..64) / 当前章节行数
     Ctrl+O           open / import (JSON/MOD/XM/IT/WAV/MP3/VGM) / 打开导入
     Ctrl+W / Ctrl+S  close project / save project JSON / 关闭/保存
     Alt+S / R / A    save as / save+rename / save-as-rename copy / 另存等

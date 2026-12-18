@@ -595,14 +595,15 @@ fn build_vgm_data(song: &Song) -> (Vec<u8>, u32) {
     let mut channels: [VgmChannel; CHANNELS] = std::array::from_fn(|_| VgmChannel::default());
     let mut used: HashSet<VoiceId> = HashSet::new();
     let bpm = song.bpm.clamp(40, 300) as f64;
-    let speed = song.speed.clamp(1, 16) as u32;
     let tick_ms = (2500.0 / bpm) as f32;
     let tick_samples_f = VGM_RATE * 2.5 / bpm;
     let mut sample_acc = 0.0_f64;
 
-    for &slot in song.order.iter().take(128) {
+    for (order_idx, &slot) in song.order.iter().take(128).enumerate() {
         let pat = song.patterns.get(slot).cloned().unwrap_or_default();
-        for row in 0..ROWS {
+        let row_limit = song.section_rows_at(order_idx).min(ROWS);
+        for row in 0..row_limit {
+            let speed = song.speed_at(order_idx, row).clamp(1, 16) as u32;
             for tick in 0..speed {
                 if tick == 0 {
                     for ch_i in 0..CHANNELS {
@@ -614,11 +615,12 @@ fn build_vgm_data(song: &Song) -> (Vec<u8>, u32) {
                                     .map(|i| i as usize)
                                     .filter(|i| *i < song.instruments.len())
                                     .unwrap_or(0);
-                                let inst = song
+                                let mut inst = song
                                     .instruments
                                     .get(inst_idx)
                                     .cloned()
                                     .unwrap_or_else(|| Instrument::new("default", SynthType::Pulse));
+                                song.apply_engine_override(ch_i, &mut inst);
                                 start_note(&mut b, &mut channels[ch_i], &mut used, midi, inst, cell.effect, tick_ms);
                             }
                             CellNote::Off => {

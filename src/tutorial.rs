@@ -43,6 +43,7 @@ const ZH: &[(&str, &str)] = &[
   Alt+E — 循环切换当前光标通道的引擎（跟随全局 / 乐器 / 18 种引擎）
   Alt+D — 关闭 / 启用当前光标通道（关闭后不发声）
   Alt+T — 循环切换当前行速度覆盖（跟随章节/全局 / 1..16 ticks/行）
+  Alt+8 / Alt+9 — 减少 / 增加当前章节行数（1..64 行；章节面板中作用于选中章节）
   F9 — 中文 / English 即时切换（写入 ~/.config/rkt/config.json）
   F10 — 示波器模式：混合 / 全部通道 / 活动通道
   F12 — 全屏示波器（再按 F12 或 Esc 退出）
@@ -78,13 +79,13 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+X — 一键清除当前 Pattern 全部单元格
   Ctrl+N / Ctrl+D — 新增空 Pattern / 复制当前 Pattern
   Ctrl+← / Ctrl+→ — 上一个 / 下一个 order 槽
-  Ctrl+B — 编曲章节面板（↑↓ 选择 · Enter 跳转 · n 新增 · r 重命名 · d 删除）
+  Ctrl+B — 编曲章节面板（↑↓ 选择 · Enter 跳转 · ←/→ 章节速度 · Alt+8/9 章节行数 · n 新增 · r 重命名 · d 删除）
   Alt+N — 在当前 order 新增章节
   Alt+M — 重命名当前章节
   Alt+X — 删除当前章节
 
 歌曲与乐器面板：
-  ↑ / ↓ — 选择 35 个设置项
+  ↑ / ↓ — 选择 36 个设置项
   ← / → — 调整当前项（可按住连续调整，即时生效；按键发声开启时试听）
   Home / End — 跳到第一项 / 最后一项
   · 第 16 项“按键发声”：开 / 关
@@ -93,6 +94,8 @@ const ZH: &[(&str, &str)] = &[
   · 第 26-33 项“通道 1-8 关闭”：开 = 关闭不发声，关 = 正常发声
   · 第 34 项“当前行速度”：跟随章节/全局 / 1..16 ticks/行（也可按 Alt+T 循环）
   · 第 35 项“当前章节速度”：跟随全局 / 1..16 ticks/行（当前 order 无章节时显示“无章节”）
+  · 第 36 项“当前章节行数”：1..64 行（默认 64；当前 order 无章节时显示“无章节”；也可用 Alt+8 / Alt+9 调整）
+  · 章节行数限制该 order 槽位播放的行数；播放、WAV/MP3/VGM 渲染与试听遵循该限制，MOD/XM/IT 保持标准 64 行格式
   · 速度优先级：行速度 > 章节速度 > 全局 Speed；顶部 SPD 在覆盖时高亮并显示 (行)/(章节)
   · 引擎优先级：单通道引擎 > 全局引擎 > 音符所在乐器的合成引擎
   · 顶栏显示“引擎 …”“通道引擎 CHx”“关闭通道 CHx”并以高亮色区分状态；通道硬件与编码面板显示实际生效的引擎与寄存器编码。
@@ -170,6 +173,8 @@ Pattern 与 Order：
   · l 开关整曲循环；播放从当前 order 的光标行开始。
   · 单独速度：Alt+T 循环当前行速度覆盖；Ctrl+B 章节面板内 ←/→ 调整章节速度；
     优先级 行速度 > 章节速度 > 全局 Speed（1..16 ticks/行）。
+  · 章节行数：Alt+8 / Alt+9（章节面板中作用于选中章节）或设置第 36 项调整当前章节
+    播放行数（1..64，默认 64）；超出章节行数的 Pattern 行不播放。
   · 所有编辑会即时同步到正在运行的播放/合成线程。"#,
     ),
     (
@@ -314,12 +319,12 @@ Pattern 与 Order：
     (
         "章节、简谱、按键发声与预听、清除",
         r#"编曲章节（Sections）：
-  · 每个章节保存名称 + order，可标记在任意 order 位置，并随工程 JSON 保存。
-  · 顶栏实时显示当前 order 的章节名（§ 名称）；没有章节时不显示。
+  · 每个章节保存名称 + order + 速度 + 行数（1..64，默认 64），可标记在任意 order 位置，并随工程 JSON 保存。
+  · 顶栏实时显示当前 order 的章节名（§ 名称）及自定义行数（章节行数 n/64）；默认 64 行时仅显示名称。
   · Ctrl+B 打开章节面板：↑↓ 选择 · Enter 跳转到对应 order · ←/→ 调整章节速度 ·
-    n 新增 · r 重命名 · d 删除 · Esc 关闭。
+    Alt+8/9 调整选中章节行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭。
   · 直接快捷键：Alt+N 在当前 order 新增章节；Alt+M 重命名当前 order 章节；
-    Alt+X 删除当前 order 章节；修改立即生效并标记工程已修改。
+    Alt+X 删除当前 order 章节；Alt+8 / Alt+9 减少 / 增加当前章节行数；修改立即生效并标记工程已修改。
 简谱输入模式：
   · Alt+J 在“键盘音符”和“简谱 1-7”之间切换，顶栏会显示当前输入模式。
   · 简谱模式：1-7 = 当前八度的 C D E F G A B；0 = OFF/休止；8 / 9 调整八度；
@@ -409,6 +414,7 @@ First run:
   Alt+E — cycle current cursor channel's engine (follow global / instrument / 18 engines)
   Alt+D — mute / unmute current cursor channel (silent when muted)
   Alt+T — cycle current row speed override (follow section/global / 1..16 ticks/row)
+  Alt+8 / Alt+9 — decrease / increase current section rows (1..64; selected section in manager)
   F9 — instant Chinese / English toggle (~/.config/rkt/config.json)
   F10 — scope mode: Mix / All channels / Active channels
   F12 — fullscreen scopes (press F12 or Esc again to exit)
@@ -444,13 +450,13 @@ Pattern panel:
   Ctrl+X — clear every cell in current Pattern
   Ctrl+N / Ctrl+D — new empty pattern / duplicate current pattern
   Ctrl+Left / Ctrl+Right — previous / next order slot
-  Ctrl+B — section manager (↑↓ select · Enter jump · n add · r rename · d delete)
+  Ctrl+B — section manager (↑↓ select · Enter jump · ←/→ section speed · Alt+8/9 section rows · n add · r rename · d delete)
   Alt+N — add section at current order
   Alt+M — rename current section
   Alt+X — delete current section
 
 Song & Instrument panel:
-  Up / Down — select one of 35 settings
+  Up / Down — select one of 36 settings
   Left / Right — adjust current setting (hold for repeats; auditions only when Key audition is on)
   Home / End — first / last setting
   · 16th "Key audition": on / off
@@ -459,6 +465,9 @@ Song & Instrument panel:
   · 26th-33rd "Channel 1-8 mute": on = muted/silent, off = normal sound
   · 34th "Row speed": follow section/global / 1..16 ticks/row (or Alt+T cycles it)
   · 35th "Section speed": follow global / 1..16 ticks/row (shows "no section" if none)
+  · 36th "Section rows": 1..64 rows (default 64; shows "no section" if none; Alt+8 / Alt+9 also works)
+  · Section rows limit how many rows that order slot plays; playback, WAV/MP3/VGM and audition honor it;
+    MOD/XM/IT keep standard fixed 64-row patterns
   · Speed precedence: row speed > section speed > global Speed; header SPD highlights and
     shows (ROW)/(SECTION) while overridden
   · Engine precedence: per-channel engine > global engine > cell instrument's synth engine
@@ -534,6 +543,8 @@ Note entry:
   · 0 writes OFF (release); Delete clears the cell; 8 / 9 change octave.
 Pattern & Order:
   · A pattern is 64 rows x 8 channels; the order list defines playback sequence.
+  · Section rows: Alt+8 / Alt+9 (or setting 36) changes how many rows the current section plays
+    (1..64, default 64); pattern rows past the section limit are not played.
   · Ctrl+N adds an empty pattern; Ctrl+D duplicates the current pattern.
   · l toggles song loop; playback starts from the cursor row in the current order.
   · Speed overrides: Alt+T cycles current row speed; Ctrl+B section manager Left/Right
@@ -681,12 +692,12 @@ Import behaviour:
     (
         "Sections, Jianpu, Key Audition & Clear",
         r#"Song sections:
-  · Each section stores name + order, can mark any order slot and is saved in project JSON.
-  · The header shows the current order's section name (§ name) live when present.
+  · Each section stores name + order + speed + rows (1..64, default 64), can mark any order slot and is saved in project JSON.
+  · The header shows the current order's section name (§ name) live, plus custom row count (Section rows n/64) when below 64.
   · Ctrl+B opens the section manager: ↑↓ select · Enter jump to order · Left/Right section speed ·
-    n add · r rename · d delete · Esc close.
+    Alt+8/9 selected section rows · n add · r rename · d delete · Esc close.
   · Direct shortcuts: Alt+N adds a section at the current order; Alt+M renames it;
-    Alt+X deletes it; changes apply immediately and mark the project modified.
+    Alt+X deletes it; Alt+8 / Alt+9 decrease / increase current section rows; changes apply live and mark modified.
 Jianpu (numbered notation) input:
   · Alt+J toggles between piano keys and jianpu 1-7; the header shows the current mode.
   · Jianpu mode: 1-7 = C D E F G A B in the current octave; 0 = OFF; 8 / 9 change octave;

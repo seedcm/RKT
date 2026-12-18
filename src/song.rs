@@ -555,6 +555,13 @@ pub struct Section {
     /// Optional section-wide speed override (ticks per row, 1..=16).
     #[serde(default)]
     pub speed: Option<u16>,
+    /// Number of pattern rows played for this section/order slot (1..=ROWS).
+    #[serde(default = "default_section_rows")]
+    pub rows: u16,
+}
+
+fn default_section_rows() -> u16 {
+    ROWS as u16
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -606,9 +613,9 @@ impl Song {
             patterns: vec![Pattern::empty(), Pattern::empty()],
             order: vec![0, 1, 0],
             sections: vec![
-                Section { name: "Intro A".into(), order: 0, speed: None },
-                Section { name: "Bridge B".into(), order: 1, speed: None },
-                Section { name: "Final A".into(), order: 2, speed: None },
+                Section { name: "Intro A".into(), order: 0, speed: None, rows: ROWS as u16 },
+                Section { name: "Bridge B".into(), order: 1, speed: None, rows: ROWS as u16 },
+                Section { name: "Final A".into(), order: 2, speed: None, rows: ROWS as u16 },
             ],
             global_engine: None,
             channel_engines: [None; CHANNELS],
@@ -627,6 +634,13 @@ impl Song {
         self.section_at_order(order)
             .and_then(|s| s.speed)
             .map(|s| s.clamp(1, 16))
+    }
+
+    pub fn section_rows_at(&self, order: usize) -> usize {
+        self.section_at_order(order)
+            .map(|s| s.rows as usize)
+            .unwrap_or(ROWS)
+            .clamp(1, ROWS)
     }
 
     pub fn speed_at(&self, order_pos: usize, row: usize) -> u16 {
@@ -759,6 +773,7 @@ impl Song {
         for sec in &mut self.sections {
             sec.order = sec.order.min(last_order);
             sec.speed = sec.speed.map(|s| s.clamp(1, 16));
+            sec.rows = sec.rows.clamp(1, ROWS as u16);
             if sec.name.trim().is_empty() {
                 sec.name = "Section".into();
             }
@@ -1089,6 +1104,25 @@ mod tests {
     }
 
     #[test]
+    fn section_rows_default_clamp_and_lookup() {
+        let mut song = Song::new();
+        assert_eq!(song.section_rows_at(0), ROWS);
+        song.sections.push(Section {
+            name: "A".into(),
+            order: 0,
+            speed: None,
+            rows: 8,
+        });
+        assert_eq!(song.section_rows_at(0), 8);
+        song.sections[0].rows = 0;
+        song.clamp();
+        assert_eq!(song.sections[0].rows, 1);
+        song.sections[0].rows = 255;
+        song.clamp();
+        assert_eq!(song.sections[0].rows, ROWS as u16);
+    }
+
+    #[test]
     fn speed_override_priority_and_cycles() {
         let mut song = Song::new();
         song.speed = 6;
@@ -1097,6 +1131,7 @@ mod tests {
             name: "A".into(),
             order: 0,
             speed: Some(4),
+            rows: ROWS as u16,
         });
         assert_eq!(song.speed_at(0, 0), 4);
         song.patterns[0].set_row_speed(2, Some(2));

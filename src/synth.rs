@@ -416,7 +416,8 @@ impl Renderer {
         let mut song = song;
         song.clamp();
         let order_pos = start_order.min(song.order.len().saturating_sub(1));
-        let row = start_row.min(ROWS - 1);
+        let row_limit = song.section_rows_at(order_pos).max(1);
+        let row = start_row.min(ROWS - 1).min(row_limit - 1);
         Renderer {
             song,
             sample_rate: sample_rate.max(8000.0),
@@ -447,6 +448,10 @@ impl Renderer {
             self.tick_remaining = 0.0;
         }
         if self.row >= ROWS {
+            self.row = 0;
+        }
+        let limit = song.section_rows_at(self.order_pos).max(1);
+        if self.row >= limit {
             self.row = 0;
         }
         self.song = song;
@@ -546,7 +551,8 @@ impl Renderer {
 
     fn advance_row(&mut self) {
         self.row += 1;
-        if self.row >= ROWS {
+        let row_limit = self.song.section_rows_at(self.order_pos).max(1);
+        if self.row >= row_limit {
             self.row = 0;
             self.order_pos += 1;
             if self.order_pos >= self.song.order.len() {
@@ -762,6 +768,39 @@ mod tests {
     }
 
     #[test]
+    fn renderer_honors_section_row_count() {
+        use crate::song::Section;
+        let mut song = Song::new();
+        song.bpm = 120;
+        song.speed = 1;
+        song.loop_song = false;
+        song.order = vec![0, 0];
+        for order in 0..2 {
+            song.sections.push(Section {
+                name: format!("S{order}"),
+                order,
+                speed: None,
+                rows: 4,
+            });
+        }
+        song.loop_song = false;
+        let mut r = Renderer::new_for_export(song, 44_100.0);
+        let mut max_row = 0usize;
+        let mut reached_order2 = false;
+        for _ in 0..20_000 {
+            let info = r.info();
+            max_row = max_row.max(info.row);
+            if info.order_pos == 1 {
+                reached_order2 = true;
+                break;
+            }
+            let _ = r.next_frame_detailed();
+        }
+        assert!(reached_order2, "renderer should advance after section row limit");
+        assert!(max_row < 4, "renderer played past section row count: {max_row}");
+    }
+
+    #[test]
     fn renderer_honors_row_and_section_speed() {
         let mut song = Song::new();
         song.bpm = 120;
@@ -771,6 +810,7 @@ mod tests {
             name: "A".into(),
             order: 0,
             speed: Some(4),
+            rows: ROWS as u16,
         });
         song.patterns[0].set_row_speed(0, Some(2));
         let mut r = Renderer::new_for_export(song, 44100.0);

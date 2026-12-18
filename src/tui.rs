@@ -26,7 +26,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const CONTROL_COUNT: usize = 35;
+const CONTROL_COUNT: usize = 36;
 const FM_RATIOS: [f32; 8] = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0];
 const OPL_WAVE_NAMES: [(&str, &str); 4] = [
     ("Sine", "正弦"),
@@ -593,7 +593,7 @@ impl App {
                     name
                 };
                 let order = self.order_slot;
-                self.song.sections.push(Section { name: final_name.clone(), order, speed: None });
+                self.song.sections.push(Section { name: final_name.clone(), order, speed: None, rows: ROWS as u16 });
                 self.sync_song();
                 self.record_history(
                     format!("Add section '{}' at order {}", final_name, order + 1),
@@ -707,8 +707,24 @@ impl App {
 
     fn handle_sections_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
         if ctrl && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('C')) {
             return false;
+        }
+        if alt {
+            let count = self.song.sections.len();
+            if count > 0 && self.section_selected < count {
+                match key.code {
+                    KeyCode::Char('8') => {
+                        self.adjust_section_rows(self.section_selected, -1);
+                    }
+                    KeyCode::Char('9') => {
+                        self.adjust_section_rows(self.section_selected, 1);
+                    }
+                    _ => {}
+                }
+            }
+            return true;
         }
         let count = self.song.sections.len();
         match key.code {
@@ -831,14 +847,21 @@ impl App {
                     Some(sp) => format!("{} {}", self.tr("SPEED", "速度"), sp),
                     None => format!("{} {}", self.tr("SPEED", "速度"), self.tr("default", "默认")),
                 };
+                let rows_text = format!(
+                    "{} {}/{}",
+                    self.tr("ROWS", "行数"),
+                    sec.rows.clamp(1, ROWS as u16),
+                    ROWS
+                );
                 let text = format!(
-                    " {:<2}  {} {:02} · Pattern {:02} · {} · {}{}",
+                    " {:<2}  {} {:02} · Pattern {:02} · {} · {} · {}{}",
                     idx + 1,
                     self.tr("ORDER", "顺序"),
                     sec.order + 1,
                     self.song.order.get(sec.order).copied().unwrap_or(0) + 1,
                     sec.name,
                     speed_text,
+                    rows_text,
                     if current { self.tr("  [current]", "  [当前]") } else { "" }
                 );
                 let style = if selected { theme.selected_bold_style() } else if current { theme.accent_style() } else { theme.text_style() };
@@ -847,9 +870,9 @@ impl App {
             frame.render_widget(Paragraph::new(lines), list_area);
         }
         let nav = if self.lang.is_zh() {
-            " ↑↓ 选择 · Enter 跳转 · ←/→ 速度 · n 新增 · r 重命名 · d 删除 · Esc 关闭 "
+            " ↑↓ 选择 · Enter 跳转 · ←/→ 速度 · Alt+8/9 行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭 "
         } else {
-            " ↑↓ select · Enter jump · ←/→ speed · n add · r rename · d delete · Esc close "
+            " ↑↓ select · Enter jump · ←/→ speed · Alt+8/9 rows · n add · r rename · d delete · Esc close "
         };
         frame.render_widget(
             Paragraph::new(Span::styled(nav, theme.muted_style())),
@@ -1230,6 +1253,55 @@ impl App {
                 format!("Row {n} speed: follow section/global ({effective})"),
                 format!("第 {n} 行速度：跟随章节/全局（{effective} ticks/行）"),
             ),
+        }
+    }
+
+    fn adjust_section_rows(&mut self, idx: usize, delta: i32) -> bool {
+        if delta == 0 {
+            return false;
+        }
+        let Some(sec) = self.song.sections.get(idx) else {
+            return false;
+        };
+        let name = sec.name.clone();
+        let cur = sec.rows.clamp(1, ROWS as u16) as i32;
+        let next = (cur + if delta > 0 { 1 } else { -1 }).clamp(1, ROWS as i32);
+        if next == cur {
+            if next >= ROWS as i32 {
+                self.set_msg_bi(
+                    format!("Section '{name}' rows: max {ROWS}"),
+                    format!("章节 '{name}' 行数：已达最大 {ROWS} 行"),
+                );
+            } else {
+                self.set_msg_bi(
+                    format!("Section '{name}' rows: min 1"),
+                    format!("章节 '{name}' 行数：已达最小 1 行"),
+                );
+            }
+            return false;
+        }
+        if let Some(sec) = self.song.sections.get_mut(idx) {
+            sec.rows = next as u16;
+        }
+        self.sync_song();
+        let (en, zh) = (
+            format!("Section '{name}' rows: {next}/{ROWS}"),
+            format!("章节 '{name}' 行数：{next}/{ROWS}"),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+        true
+    }
+
+    fn adjust_current_section_rows(&mut self, delta: i32) -> bool {
+        if let Some(idx) = self.current_section_index() {
+            self.adjust_section_rows(idx, delta)
+        } else {
+            self.set_err_bi(
+                "No section at current order".into(),
+                "当前顺序位置没有章节".into(),
+            );
+            false
         }
     }
 
@@ -1962,7 +2034,7 @@ impl App {
             return;
         }
         let step = if dir > 0 { 1 } else { -1 };
-        let song_edit = matches!(self.control_row, 0 | 1 | 4..=14 | 16..=34);
+        let song_edit = matches!(self.control_row, 0 | 1 | 4..=14 | 16..=35);
         if self.control_row == 15 {
             self.toggle_key_audition();
             return;
@@ -2042,6 +2114,10 @@ impl App {
                     "当前顺序位置没有章节".into(),
                 );
             }
+            return;
+        }
+        if self.control_row == 35 {
+            self.adjust_current_section_rows(step);
             return;
         }
         match self.control_row {
@@ -2139,6 +2215,12 @@ impl App {
                     KeyCode::Char(c @ '1'..='7') => {
                         let idx = c.to_digit(10).unwrap_or(0) as usize;
                         self.open_shortcut_group(idx);
+                    }
+                    KeyCode::Char('8') => {
+                        self.adjust_current_section_rows(-1);
+                    }
+                    KeyCode::Char('9') => {
+                        self.adjust_current_section_rows(1);
                     }
                     KeyCode::Char('n') | KeyCode::Char('N') => self.open_section_prompt(SectionPromptKind::Add, None),
                     KeyCode::Char('m') | KeyCode::Char('M') => {
@@ -2765,6 +2847,14 @@ impl App {
         if let Some(sec) = self.song.sections.iter().find(|s| s.order == self.order_slot) {
             spans.push(sep());
             spans.push(Span::styled(format!("§ {}", sec.name), theme.accent_style()));
+            let rows = sec.rows.clamp(1, ROWS as u16);
+            if rows != ROWS as u16 {
+                spans.push(sep());
+                spans.push(Span::styled(
+                    format!("{} {}/{}", self.tr("SECTION ROWS", "章节行数"), rows, ROWS),
+                    theme.tab_selected_style(),
+                ));
+            }
         }
         spans.push(sep());
         spans.push(Span::styled(format!("{}: ", self.tr("FORMAT", "格式")), muted));
@@ -3350,6 +3440,20 @@ impl App {
         rows.push((
             self.tr("Section speed", "当前章节速度").into(),
             sec_value,
+            has_section,
+        ));
+        let sec_rows_value = if has_section {
+            format!(
+                "{}/{}",
+                self.song.section_rows_at(self.order_slot),
+                ROWS
+            )
+        } else {
+            self.tr("no section", "无章节").into()
+        };
+        rows.push((
+            self.tr("Section rows", "当前章节行数").into(),
+            sec_rows_value,
             has_section,
         ));
         rows
@@ -4553,6 +4657,7 @@ mod tests {
             name: "S".into(),
             order: 0,
             speed: None,
+            rows: 32,
         });
         for row in 0..CONTROL_COUNT {
             if row == 15 {
@@ -4561,7 +4666,7 @@ mod tests {
             app.control_row = row;
             let before = app.history.len();
             app.adjust_control(1);
-            if matches!(row, 0 | 1 | 4..=14 | 16..=34) {
+            if matches!(row, 0 | 1 | 4..=14 | 16..=35) {
                 assert!(app.history.len() > before, "row {row} did not record history");
             }
             app.adjust_control(-1);
@@ -4596,6 +4701,28 @@ mod tests {
         app.apply_selected_history();
         assert_eq!(app.history_pos, 2);
         assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
+    }
+
+    #[test]
+    fn section_rows_adjust_and_clamp_without_fake_history() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.song.sections.push(Section {
+            name: "A".into(),
+            order: 0,
+            speed: None,
+            rows: ROWS as u16,
+        });
+        app.order_slot = 0;
+        assert_eq!(app.history.len(), 1);
+        assert!(app.adjust_current_section_rows(-1));
+        assert_eq!(app.song.sections[0].rows, (ROWS - 1) as u16);
+        assert_eq!(app.history.len(), 2);
+        assert!(app.adjust_current_section_rows(1));
+        assert_eq!(app.song.sections[0].rows, ROWS as u16);
+        assert_eq!(app.history.len(), 3);
+        assert!(!app.adjust_current_section_rows(1));
+        assert_eq!(app.song.sections[0].rows, ROWS as u16);
+        assert_eq!(app.history.len(), 3, "clamped change must not add history");
     }
 
     #[test]
