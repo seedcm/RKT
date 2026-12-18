@@ -815,6 +815,50 @@ mod tests {
     }
 
     #[test]
+    fn renderer_clamps_start_row_and_preserves_long_section_position_on_sync() {
+        use crate::song::Section;
+        let mut song = Song::new();
+        song.bpm = 300;
+        song.speed = 1;
+        song.loop_song = false;
+        song.order = vec![0, 0];
+        song.sections.push(Section {
+            name: "Long".into(),
+            order: 0,
+            speed: None,
+            rows: (ROWS + 8) as u16,
+        });
+        song.sections.push(Section {
+            name: "Short".into(),
+            order: 0,
+            speed: None,
+            rows: 4,
+        });
+        let mut short_song = song.clone();
+        short_song.sections.clear();
+        short_song.sections.push(Section {
+            name: "S".into(),
+            order: 0,
+            speed: None,
+            rows: 4,
+        });
+        let r = Renderer::new(short_song, 44_100.0, 0, 50, false);
+        assert_eq!(r.info().row, 3, "start row must clamp to section row limit");
+
+        let mut r = Renderer::new_for_export(song.clone(), 44_100.0);
+        for _ in 0..26_000 {
+            let _ = r.next_frame_detailed();
+        }
+        let before = r.info();
+        assert_eq!(before.order_pos, 0);
+        assert!(before.row < ROWS);
+        r.replace_song(song);
+        let after = r.info();
+        assert_eq!(after.order_pos, 0);
+        assert_eq!(after.row, before.row, "live sync must preserve absolute long-section row");
+    }
+
+    #[test]
     fn renderer_loops_pattern_when_section_rows_exceed_pattern() {
         use crate::song::Section;
         let mut song = Song::new();

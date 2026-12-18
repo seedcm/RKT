@@ -1107,6 +1107,21 @@ mod tests {
     }
 
     #[test]
+    fn legacy_section_json_defaults_rows_and_large_rows_roundtrip() {
+        let legacy: Section = serde_json::from_str(r#"{"name":"A","order":0,"speed":null}"#).unwrap();
+        assert_eq!(legacy.rows, ROWS as u16);
+        let section = Section {
+            name: "Big".into(),
+            order: 0,
+            speed: None,
+            rows: 900,
+        };
+        let text = serde_json::to_string(&section).unwrap();
+        let back: Section = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.rows, 900);
+    }
+
+    #[test]
     fn section_rows_default_clamp_and_lookup() {
         let mut song = Song::new();
         assert_eq!(song.section_rows_at(0), ROWS);

@@ -749,4 +749,27 @@ mod tests {
         assert_eq!(*bytes.last().unwrap(), 0x66);
         assert!(bytes[0x100..].windows(2).any(|w| w == [0x5A, 0x00] || w[0] == 0x5A || w[0] == 0xB3 || w[0] == 0xB4 || w[0] == 0xA0));
     }
+
+    #[test]
+    fn vgm_respects_section_rows_and_loops_pattern() {
+        use crate::song::{Section, ROWS};
+        let mut song = Song::new();
+        song.bpm = 120;
+        song.speed = 1;
+        song.order = vec![0];
+        song.sections.clear();
+        song.sections.push(Section {
+            name: "A".into(),
+            order: 0,
+            speed: None,
+            rows: 4,
+        });
+        let (data4, _) = build_vgm_data(&song);
+        song.sections[0].rows = 8;
+        let (data8, _) = build_vgm_data(&song);
+        song.sections[0].rows = (ROWS + 8) as u16;
+        let (data72, _) = build_vgm_data(&song);
+        assert!(data8.len() > data4.len(), "section rows must control VGM length");
+        assert!(data72.len() > data8.len(), "rows above 64 must extend and loop VGM");
+    }
 }

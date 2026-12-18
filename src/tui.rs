@@ -4711,6 +4711,35 @@ mod tests {
     }
 
     #[test]
+    fn history_rolls_back_section_rows_above_64() {
+        let mut song = Song::new();
+        song.sections.push(Section {
+            name: "A".into(),
+            order: 0,
+            speed: None,
+            rows: ROWS as u16,
+        });
+        let mut app = App::new(song, true, Lang::Zh);
+        app.order_slot = 0;
+        for _ in 0..8 {
+            assert!(app.adjust_current_section_rows(1));
+        }
+        assert_eq!(app.song.sections[0].rows, 72);
+        assert_eq!(app.history_pos, 8);
+        app.undo();
+        assert_eq!(app.song.sections[0].rows, 71);
+        app.undo();
+        assert_eq!(app.song.sections[0].rows, 70);
+        app.redo();
+        assert_eq!(app.song.sections[0].rows, 71);
+        for _ in 0..7 {
+            app.undo();
+        }
+        assert_eq!(app.song.sections[0].rows, 64);
+        assert_eq!(app.history_pos, 0);
+    }
+
+    #[test]
     fn section_rows_adjust_and_clamp_without_fake_history() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.song.sections.push(Section {
