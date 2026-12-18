@@ -67,6 +67,7 @@ install -m 755 target/release/rkt ~/.local/bin/rkt
 
 - `rkt-linux-x86_64.tar.gz`
 - `rkt-linux-x86_64.tar.gz.sha256`（校验和）
+- `rkt-linux-x86_64`（可直接运行的单文件可执行程序）
 
 也可以直接使用上面“快速开始 → 方式 A”的 `curl` 命令下载最新版。解压后目录包含：
 
@@ -85,6 +86,16 @@ sha256sum -c rkt-linux-x86_64.tar.gz.sha256
 tar -xzf rkt-linux-x86_64.tar.gz
 mkdir -p ~/.local/bin
 install -m 755 rkt-linux-x86_64/rkt ~/.local/bin/rkt
+```
+
+也可以直接下载单文件可执行程序（无需解压）：
+
+```bash
+mkdir -p ~/Downloads/rkt && cd ~/Downloads/rkt
+curl -fLO https://github.com/seedcm/RKT/releases/latest/download/rkt-linux-x86_64
+chmod +x rkt-linux-x86_64
+mkdir -p ~/.local/bin
+install -m 755 rkt-linux-x86_64 ~/.local/bin/rkt
 ```
 
 ### 2.2 使用 git 克隆（推荐）
