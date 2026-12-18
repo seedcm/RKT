@@ -1,0 +1,6346 @@
+{
+  "version": 1,
+  "app": "rkt",
+  "song": {
+    "title": "Neon Keygen",
+    "bpm": 132,
+    "speed": 6,
+    "loop_song": true,
+    "instruments": [
+      {
+        "name": "GB Pulse Lead",
+        "synth": "game_boy_pulse",
+        "duty": 0.25,
+        "attack_ms": 2,
+        "decay_ms": 140,
+        "sustain": 0.62,
+        "release_ms": 110,
+        "volume": 12,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "NES Triangle Bass",
+        "synth": "nes_triangle",
+        "duty": 0.5,
+        "attack_ms": 2,
+        "decay_ms": 180,
+        "sustain": 0.85,
+        "release_ms": 90,
+        "volume": 14,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "SID Pulse Arp",
+        "synth": "sid_pulse",
+        "duty": 0.125,
+        "attack_ms": 1,
+        "decay_ms": 90,
+        "sustain": 0.25,
+        "release_ms": 50,
+        "volume": 9,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "NES Noise Drums",
+        "synth": "nes_noise",
+        "duty": 0.5,
+        "attack_ms": 0,
+        "decay_ms": 75,
+        "sustain": 0.0,
+        "release_ms": 40,
+        "volume": 11,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "OPL2 Bell",
+        "synth": "opl2",
+        "duty": 0.5,
+        "attack_ms": 4,
+        "decay_ms": 420,
+        "sustain": 0.22,
+        "release_ms": 260,
+        "volume": 10,
+        "fm_ratio": 2.0,
+        "fm_index": 2.4,
+        "fm_feedback": 2,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "SID Saw Lead",
+        "synth": "sid_saw",
+        "duty": 0.5,
+        "attack_ms": 2,
+        "decay_ms": 160,
+        "sustain": 0.7,
+        "release_ms": 120,
+        "volume": 12,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "GB Triangle",
+        "synth": "game_boy_triangle",
+        "duty": 0.5,
+        "attack_ms": 2,
+        "decay_ms": 120,
+        "sustain": 0.8,
+        "release_ms": 80,
+        "volume": 12,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "PC Speaker",
+        "synth": "pc_speaker",
+        "duty": 0.5,
+        "attack_ms": 0,
+        "decay_ms": 120,
+        "sustain": 0.9,
+        "release_ms": 25,
+        "volume": 10,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "GB Noise",
+        "synth": "game_boy_noise",
+        "duty": 0.5,
+        "attack_ms": 0,
+        "decay_ms": 90,
+        "sustain": 0.0,
+        "release_ms": 40,
+        "volume": 10,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "NES Pulse",
+        "synth": "nes_pulse",
+        "duty": 0.5,
+        "attack_ms": 2,
+        "decay_ms": 120,
+        "sustain": 0.65,
+        "release_ms": 80,
+        "volume": 11,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      },
+      {
+        "name": "SID Noise",
+        "synth": "sid_noise",
+        "duty": 0.5,
+        "attack_ms": 0,
+        "decay_ms": 110,
+        "sustain": 0.0,
+        "release_ms": 50,
+        "volume": 10,
+        "fm_ratio": 2.0,
+        "fm_index": 2.0,
+        "fm_feedback": 0,
+        "opl_wave": 0,
+        "sample_rate": 44100
+      }
+    ],
+    "patterns": [
+      {
+        "rows": [
+          [
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 45
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 57
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": {
+                "Note": 45
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 41
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 53
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": {
+                "Note": 41
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 48
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 91
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 48
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 91
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": {
+                "Vibrato": 68
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 43
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 55
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 86
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 43
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 86
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ]
+        ]
+      },
+      {
+        "rows": [
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 45
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 57
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 45
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 88
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 5,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 41
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 53
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": {
+                "Note": 41
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 84
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 5,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 77
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 69
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 65
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 43
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": {
+                "Arpeggio": 55
+              }
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 55
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 86
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 43
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 86
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 5,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 79
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 0,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 74
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 67
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 40
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 52
+              },
+              "inst": 5,
+              "effect": {
+                "Vibrato": 69
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 68
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 80
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 68
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 80
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 81
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 68
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 80
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 40
+              },
+              "inst": 1,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 60
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 5,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 4,
+              "effect": {
+                "Arpeggio": 71
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 68
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 80
+              },
+              "inst": 7,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 83
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 72
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 4,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 68
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": {
+                "Note": 76
+              },
+              "inst": 4,
+              "effect": {
+                "Vibrato": 68
+              }
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 71
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 3,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            }
+          ],
+          [
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 64
+              },
+              "inst": 2,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": "Empty",
+              "inst": null,
+              "effect": "None"
+            },
+            {
+              "note": {
+                "Note": 96
+              },
+              "inst": 8,
+              "effect": "None"
+            }
+          ]
+        ]
+      }
+    ],
+    "order": [
+      0,
+      1,
+      0
+    ],
+    "sections": [
+      {
+        "name": "Intro A",
+        "order": 0
+      },
+      {
+        "name": "Bridge B",
+        "order": 1
+      },
+      {
+        "name": "Final A",
+        "order": 2
+      }
+    ]
+  }
+}
