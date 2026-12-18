@@ -63,7 +63,8 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     Ctrl+X           clear current pattern / 清除 Pattern
     Ctrl+N / Ctrl+D  new / duplicate pattern / 新增/复制 Pattern
     Ctrl+← / Ctrl+→  previous / next order slot / 切换 order
-    Ctrl+T           categorized shortcut popup (Esc closes) / 快捷键分类
+    Ctrl+T           full categorized shortcut popup (Esc closes) / 快捷键分类
+    Alt+1..Alt+7    File/Edit/Sect/View/Export/History/Help tag popups / 分类标签小窗
     Ctrl+B           section manager / 章节面板
     Alt+N / M / X    add / rename / delete section / 增改删章节
     Alt+J            toggle piano / jianpu input / 键盘/简谱

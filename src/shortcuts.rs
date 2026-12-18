@@ -7,6 +7,20 @@ pub struct Group {
     pub rows: Vec<(&'static str, &'static str)>,
 }
 
+/// Footer category tags: (opening shortcut, group index in groups(), short label).
+pub fn tag_groups(lang: Lang) -> Vec<(String, usize, &'static str)> {
+    let labels: [&'static str; 7] = if lang.is_zh() {
+        ["文件", "编辑", "章节", "视图", "导出", "历史", "帮助"]
+    } else {
+        ["File", "Edit", "Sect", "View", "Export", "History", "Help"]
+    };
+    labels
+        .iter()
+        .enumerate()
+        .map(|(i, label)| (format!("Alt+{}", i + 1), i + 1, *label))
+        .collect()
+}
+
 pub fn groups(lang: Lang) -> Vec<Group> {
     if lang.is_zh() {
         vec![
@@ -110,6 +124,14 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "教程与帮助",
                 rows: vec![
                     ("F1", "打开 / 关闭内置详细教程（12 页）"),
+                    ("Alt+1", "打开「文件」快捷键标签小窗"),
+                    ("Alt+2", "打开「编辑」快捷键标签小窗"),
+                    ("Alt+3", "打开「章节/设置」快捷键标签小窗"),
+                    ("Alt+4", "打开「视图」快捷键标签小窗"),
+                    ("Alt+5", "打开「导出」快捷键标签小窗"),
+                    ("Alt+6", "打开「历史」快捷键标签小窗"),
+                    ("Alt+7", "打开「帮助」快捷键标签小窗"),
+
                     ("Ctrl+T", "打开 / 关闭快捷键分类弹窗（列出全部快捷键与功能说明）"),
                     ("←/→", "教程：翻页"),
                     ("1-9", "教程：直接跳页"),
@@ -221,6 +243,14 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "Tutorial & Help",
                 rows: vec![
                     ("F1", "open / close built-in detailed tutorial (12 pages)"),
+                    ("Alt+1", "open File shortcut tag popup"),
+                    ("Alt+2", "open Edit shortcut tag popup"),
+                    ("Alt+3", "open Sections/Settings shortcut tag popup"),
+                    ("Alt+4", "open View shortcut tag popup"),
+                    ("Alt+5", "open Export shortcut tag popup"),
+                    ("Alt+6", "open History shortcut tag popup"),
+                    ("Alt+7", "open Help shortcut tag popup"),
+
                     ("Ctrl+T", "open / close categorized shortcut popup (all keys + descriptions)"),
                     ("←/→", "tutorial: page turn"),
                     ("1-9", "tutorial: direct page jump"),
@@ -243,6 +273,22 @@ mod tests {
             let g = groups(lang);
             assert!(g.len() >= 6);
             assert!(g.iter().all(|group| !group.title.is_empty() && !group.rows.is_empty()));
+        }
+    }
+
+    #[test]
+    fn tag_groups_cover_non_global_groups() {
+        for lang in [Lang::Zh, Lang::En] {
+            let groups = groups(lang);
+            assert_eq!(groups.len(), 8, "expected Global + 7 tag groups");
+            let tags = tag_groups(lang);
+            assert_eq!(tags.len(), 7);
+            for (i, (key, group_idx, label)) in tags.iter().enumerate() {
+                assert_eq!(key, &format!("Alt+{}", i + 1));
+                assert_eq!(*group_idx, i + 1);
+                assert!(!label.is_empty());
+                assert!(*group_idx < groups.len());
+            }
         }
     }
 

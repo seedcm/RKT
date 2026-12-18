@@ -96,7 +96,7 @@ const ZH: &[(&str, &str)] = &[
   · 速度优先级：行速度 > 章节速度 > 全局 Speed；顶部 SPD 在覆盖时高亮并显示 (行)/(章节)
   · 引擎优先级：单通道引擎 > 全局引擎 > 音符所在乐器的合成引擎
   · 顶栏显示“引擎 …”“通道引擎 CHx”“关闭通道 CHx”并以高亮色区分状态；通道硬件与编码面板显示实际生效的引擎与寄存器编码。
-  · 底栏仅保留精简分类提示；完整快捷键与说明按 Ctrl+T 打开分类弹窗查看。
+  · 底栏左侧直接显示全局快捷键；右侧以标签展示各分类；按 Alt+1…Alt+7 打开对应分类小窗，完整列表按 Ctrl+T 查看。
 
 历史记录面板（歌曲与乐器下方）：
   Tab — 切换焦点：编曲 → 歌曲与乐器 → 历史记录
@@ -126,8 +126,11 @@ const ZH: &[(&str, &str)] = &[
   · “歌曲与乐器”下方是“历史记录”面板：按项列出所有编辑操作（不设 100 步上限，按内存增长），
     Tab 切到该窗口，↑↓/PgUp/PgDn/Home/End 选择，Enter 回溯到选中步骤；当前步骤之后的
     已执行记录保留并灰色显示，可再次选择回溯。
-  · 底栏改为精简分类提示（当前焦点 + 全局/文件/章节/视图/通道/导出/帮助），显著减少占用行数。
-  · 顶栏与精简后的底栏会按窗口宽度自动换行；底栏仅保留分类摘要，完整快捷键见 Ctrl+T。
+  · 底栏左侧直接展示全局快捷键（Space/Tab/l/Ctrl+Z/Y/Ctrl+T），右侧展示分类标签
+    [Alt+1 文件] [Alt+2 编辑] [Alt+3 章节] [Alt+4 视图] [Alt+5 导出] [Alt+6 历史] [Alt+7 帮助]；
+    按 Alt+1…7 打开对应分组小窗，列出该组全部快捷键与说明；小窗内 Alt+1…7 切换分组、
+    Esc 或 Ctrl+T 关闭；Ctrl+T 也可从主界面打开全部分类总览。
+  · 顶栏与标签式底栏会按窗口宽度自动换行；底栏左侧直显全局快捷键，右侧为 Alt+1..7 分类标签。
   · 功能开启/非默认状态时对应标签高亮显示：播放、循环开、非全部示波器模式、简谱输入、
     切换后的语言、全屏等使用选中高亮色；关闭/默认状态保持普通次要颜色。
   · 主界面 Pattern 通道标题（CH1…CH8）在对应列存在未保存修改时使用黄色高亮（含音符/乐器/效果修改、通道引擎、全局引擎或通道关闭修改）；顶栏“已修改”提示同步以黄色高亮列出被修改的通道（如 `已修改 CH1,CH3 *`），保存/加载/关闭或撤回后恢复。
@@ -148,7 +151,7 @@ const ZH: &[(&str, &str)] = &[
     无信号或停止后立即变为次要暗色（○）；短促鼓点只让标题高亮闪烁。
   · 示波器波形本身始终保持恒定强调色与稳定绘制，不随信号闪烁。
   · 波纹颜色统一使用主题强调色，不再随振幅变化。
-  · 底栏按类别精简显示当前焦点与常用提示；Ctrl+T 打开完整分类弹窗，Esc 关闭。"#,
+  · 底栏左侧直显全局快捷键，右侧为 [Alt+1 文件]…[Alt+7 帮助] 标签；按 Alt+1…7 打开对应分组小窗，Ctrl+T 打开完整分类弹窗，Esc 关闭。"#,
     ),
     (
         "编曲基础",
@@ -356,7 +359,8 @@ Pattern 与 Order：
   · ● 表示当前步骤，○ 表示灰色后续步骤，▸ 表示当前选中项；撤回/回溯会恢复歌曲内容与“已修改”状态，
     并立即同步到播放线程；采样数据不会重复占用内存；打开/关闭项目会重置历史。
 快捷键分类总览：
-  · 底栏按类别精简显示当前焦点与常用提示：[编辑/设置/历史] [全局] [文件] [章节] [视图] [通道] [导出] [帮助]；完整内容见 Ctrl+T。
+  · 底栏左侧直显全局快捷键（Space/Tab/l/Ctrl+Z/Y/Ctrl+T），右侧为分类标签 [Alt+1 文件]…[Alt+7 帮助]；
+    按 Alt+1…7 打开该组小窗，列出该组所有快捷键和功能说明；小窗内 Alt+1…7 切换、Esc/Ctrl+T 关闭；Ctrl+T 为全部分类总览。
   · 按 Ctrl+T 打开完整分类弹窗；弹窗内按类别列出全部快捷键及说明。
   · 弹窗内 ↑↓ / PgUp / PgDn 滚动，Home/End 首尾，Esc 关闭；再按 Ctrl+T 也可关闭。
   · 快捷键弹窗与教程、章节面板、文件对话框互斥，打开时会自动关闭教程/章节面板。
@@ -459,7 +463,7 @@ Song & Instrument panel:
     shows (ROW)/(SECTION) while overridden
   · Engine precedence: per-channel engine > global engine > cell instrument's synth engine
   · Header shows "ENGINE …", "CH ENG CHx", "MUTED CHx" highlighted by state; Channel HW & Codes shows effective engine & registers.
-  · Footer keeps compact category hints only; press Ctrl+T for the full categorized shortcut reference.
+  · Footer directly shows global shortcuts on the left; category tags [Alt+1 File]…[Alt+7 Help] open group popups; Ctrl+T opens the full reference.
 
 History panel (below Song & Instrument):
   Tab — cycle focus: Pattern -> Song & Instrument -> History
@@ -487,8 +491,11 @@ History panel (below Song & Instrument):
     title shows visible rows and 1=C; # sharp, ' high octave, , low octave, 0 OFF/rest, · empty; updates live.
   · Below Song & Instrument is History: lists every edit operation (no 100-step cap, grows with memory);
     Tab focuses it; ↑↓/PgUp/PgDn/Home/End select; Enter rolls back; executed records after current step stay grayed and selectable.
-  · Footer now keeps compact category hints (current focus + global/file/sections/view/channels/export/help), saving rows.
-  · Top info and compact bottom hints wrap as the window resizes; press Ctrl+T for the full shortcut reference.
+  · Footer left side directly shows global shortcuts (Space/Tab/l/Ctrl+Z/Y/Ctrl+T); right side shows category tags
+    [Alt+1 File] [Alt+2 Edit] [Alt+3 Sect] [Alt+4 View] [Alt+5 Export] [Alt+6 History] [Alt+7 Help].
+    Alt+1…7 opens that group's small popup with all its shortcuts and descriptions; inside the popup
+    Alt+1…7 switches groups, Esc or Ctrl+T closes; Ctrl+T also opens the full categorized popup from the main view.
+  · Top info and the tag-based footer wrap as the window resizes; global shortcuts appear directly on the left, category tags on the right.
   · Labels highlight when a feature is on/non-default: playing, loop on, non-All scope mode,
     jianpu input, changed language, fullscreen, etc.; off/default labels stay muted.
   · Main Pattern channel titles (CH1…CH8) turn yellow when that column has unsaved changes (cells, channel/global engine or channel mute); the header modified hint highlights in yellow and lists the channels (e.g. `modified CH1,CH3 *`), clearing after save/load/close or undo.
@@ -511,7 +518,7 @@ Oscilloscope:
     and dim (muted + ○) immediately when silent or stopped; drum hits blink the title only.
   · The waveform itself stays constant accent colour and is drawn steadily without blinking.
   · Waveform colour is a single accent colour; it no longer changes with amplitude.
-  · Footer shows compact category hints; Ctrl+T opens the full categorized popup, Esc closes."#,
+  · Footer directly shows global shortcuts on the left and [Alt+1 File]…[Alt+7 Help] tags on the right; Alt+1…7 opens the matching group popup, Ctrl+T opens the full reference, Esc closes."#,
     ),
     (
         "Tracker Basics",
@@ -722,7 +729,8 @@ One-key clear:
   · Undo/rollback restores song content and modified state, syncing live to playback; sample
     waveforms are not duplicated in memory; open/close resets history.
 Categorized shortcut reference:
-  · Footer keeps compact category hints: [EDIT/SETTINGS/HISTORY] [GLOBAL] [FILE] [SECTIONS] [VIEW] [ENGINE] [EXPORT] [HELP]; full reference via Ctrl+T.
+  · Footer directly shows global shortcuts on the left (Space/Tab/l/Ctrl+Z/Y/Ctrl+T); tags [Alt+1 File]…[Alt+7 Help] on the right;
+    Alt+1…7 opens the group small window listing all shortcuts & descriptions; inside Alt+1…7 switches, Esc/Ctrl+T closes; Ctrl+T = full overview.
   · Press Ctrl+T to open the full categorized shortcut popup; Esc closes it.
   · In the popup: ↑↓ / PgUp / PgDn scroll, Home/End jump, Esc or Ctrl+T closes.
   · The shortcut popup closes tutorial/section panels when opened.

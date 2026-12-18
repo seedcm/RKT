@@ -175,6 +175,7 @@ struct App {
     history_scroll: usize,
     baseline: Song,
     show_shortcuts: bool,
+    shortcuts_group: Option<usize>,
     shortcuts_scroll: usize,
 }
 
@@ -235,6 +236,7 @@ impl App {
             history_scroll: 0,
             baseline,
             show_shortcuts: false,
+            shortcuts_group: None,
             shortcuts_scroll: 0,
         };
         app.refresh_shared();
@@ -913,16 +915,38 @@ impl App {
     fn open_shortcuts(&mut self) {
         self.show_shortcuts = !self.show_shortcuts;
         if self.show_shortcuts {
+            self.shortcuts_group = None;
             self.shortcuts_scroll = 0;
             self.show_help = false;
             self.show_sections = false;
         }
     }
 
+    fn open_shortcut_group(&mut self, group_idx: usize) {
+        let count = shortcuts::groups(self.lang).len();
+        if group_idx >= count {
+            return;
+        }
+        self.shortcuts_group = Some(group_idx);
+        self.show_shortcuts = true;
+        self.shortcuts_scroll = 0;
+        self.show_help = false;
+        self.show_sections = false;
+    }
+
     fn handle_shortcuts_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
         if ctrl && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('C')) {
             return false;
+        }
+        if alt {
+            if let KeyCode::Char(c @ '1'..='7') = key.code {
+                let idx = c.to_digit(10).unwrap_or(0) as usize;
+                self.shortcuts_group = Some(idx);
+                self.shortcuts_scroll = 0;
+            }
+            return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('t') | KeyCode::Char('T')) {
             self.show_shortcuts = false;
@@ -943,33 +967,30 @@ impl App {
 
     fn draw_shortcuts(&mut self, frame: &mut Frame, area: Rect) {
         let theme = self.theme;
-        let groups = shortcuts::groups(self.lang);
-        let w = area.width.saturating_sub(4).max(40).min(120);
-        let h = area.height.saturating_sub(2).max(8);
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, area);
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(theme.border_style())
-            .title(Span::styled(
-                format!(" {} ", self.tr("SHORTCUTS BY CATEGORY", "快捷键分类总览")),
-                theme.title_style(),
-            ));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
-        if inner.height == 0 || inner.width == 0 {
-            return;
-        }
-        let nav_h = 1u16.min(inner.height);
-        let content_h = inner.height.saturating_sub(nav_h);
-        let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
-        let nav_area = Rect::new(inner.x, inner.y + content_h, inner.width, nav_h);
-        let width = inner.width.max(1) as usize;
+        let mut all_groups = shortcuts::groups(self.lang);
+        let single_idx = self
+            .shortcuts_group
+            .filter(|i| *i < all_groups.len());
+        let (title, groups, single) = if let Some(i) = single_idx {
+            let group = all_groups.remove(i);
+            (
+                format!("{} · {}", self.tr("SHORTCUTS", "快捷键"), group.title),
+                vec![group],
+                true,
+            )
+        } else {
+            (
+                self.tr("SHORTCUTS BY CATEGORY", "快捷键分类总览").to_string(),
+                all_groups,
+                false,
+            )
+        };
+        let w = if single {
+            area.width.saturating_sub(4).max(40).min(88)
+        } else {
+            area.width.saturating_sub(4).max(40).min(120)
+        };
+        let inner_w = w.saturating_sub(2).max(1) as usize;
         let key_col = groups
             .iter()
             .flat_map(|g| g.rows.iter())
@@ -978,16 +999,18 @@ impl App {
             .unwrap_or(10)
             .min(16);
         let prefix_w = 2 + key_col + 1;
-        let desc_width = width.saturating_sub(prefix_w).max(8);
+        let desc_width = inner_w.saturating_sub(prefix_w).max(8);
         let mut lines: Vec<Line<'static>> = Vec::new();
         for (gi, group) in groups.iter().enumerate() {
-            if gi > 0 {
-                lines.push(Line::from(""));
+            if !single {
+                if gi > 0 {
+                    lines.push(Line::from(""));
+                }
+                lines.push(Line::from(Span::styled(
+                    format!("▌{}", group.title),
+                    theme.title_style(),
+                )));
             }
-            lines.push(Line::from(Span::styled(
-                format!("▌{}", group.title),
-                theme.title_style(),
-            )));
             for (key, desc) in &group.rows {
                 let kw = text_display_width(key);
                 let key_text = format!(
@@ -1013,6 +1036,33 @@ impl App {
                 }
             }
         }
+        let h = if single {
+            (lines.len() as u16 + 3)
+                .clamp(7, area.height.saturating_sub(2).max(7))
+                .min(area.height.max(1))
+        } else {
+            area.height.saturating_sub(2).max(8).min(area.height.max(8))
+        };
+        let popup = Rect::new(
+            area.x + (area.width.saturating_sub(w)) / 2,
+            area.y + (area.height.saturating_sub(h)) / 2,
+            w,
+            h,
+        );
+        frame.render_widget(Clear, area);
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(format!(" {} ", title), theme.title_style()));
+        let inner = block.inner(popup);
+        frame.render_widget(block, popup);
+        if inner.height == 0 || inner.width == 0 {
+            return;
+        }
+        let nav_h = 1u16.min(inner.height);
+        let content_h = inner.height.saturating_sub(nav_h);
+        let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
+        let nav_area = Rect::new(inner.x, inner.y + content_h, inner.width, nav_h);
         let max_scroll = lines.len().saturating_sub(content_area.height.max(1) as usize);
         self.shortcuts_scroll = self.shortcuts_scroll.min(max_scroll);
         let scroll = self.shortcuts_scroll as u16;
@@ -1023,7 +1073,13 @@ impl App {
             content_area,
         );
         let nav = if self.lang.is_zh() {
-            " ↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Esc 关闭 · Ctrl+T 开启/关闭本窗口 "
+            if single {
+                " Alt+1-7 切换分组 · ↑↓/PgUp/PgDn 滚动 · Esc 关闭 · Ctrl+T 关闭 "
+            } else {
+                " ↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Esc 关闭 · Ctrl+T 开启/关闭本窗口 "
+            }
+        } else if single {
+            " Alt+1-7 switch group · ↑↓/PgUp/PgDn scroll · Esc close · Ctrl+T close "
         } else {
             " ↑↓/PgUp/PgDn scroll · Home/End · Esc close · Ctrl+T opens/closes this window "
         };
@@ -1032,6 +1088,7 @@ impl App {
             nav_area,
         );
     }
+
 
     fn cell_preview_instrument(&self, cell: &Cell, ch: usize) -> Instrument {
         let inst_idx = cell
@@ -2079,6 +2136,10 @@ impl App {
                     KeyCode::Char('e') | KeyCode::Char('E') => self.cycle_channel_engine_key(),
                     KeyCode::Char('d') | KeyCode::Char('D') => self.toggle_channel_mute_key(),
                     KeyCode::Char('t') | KeyCode::Char('T') => self.cycle_row_speed_key(),
+                    KeyCode::Char(c @ '1'..='7') => {
+                        let idx = c.to_digit(10).unwrap_or(0) as usize;
+                        self.open_shortcut_group(idx);
+                    }
                     KeyCode::Char('n') | KeyCode::Char('N') => self.open_section_prompt(SectionPromptKind::Add, None),
                     KeyCode::Char('m') | KeyCode::Char('M') => {
                         if let Some(idx) = self.section_at_current_order() {
@@ -3775,48 +3836,29 @@ impl App {
     fn footer_hint_spans(&self) -> Vec<Span<'static>> {
         let theme = self.theme;
         let style = theme.muted_style();
-        let zh = self.lang.is_zh();
-        let mut tokens: Vec<String> = Vec::new();
-        if zh {
-            match self.focus {
-                Focus::Pattern => tokens.push("[编辑] 音符·Enter·Del·f".into()),
-                Focus::Control => tokens.push("[设置] ↑↓ 选择·←→ 调整".into()),
-                Focus::History => tokens.push("[历史] ↑↓ 选择·Enter 回溯".into()),
-            }
-            tokens.extend([
-                "[全局] Space·Tab·Ctrl+Z/Y",
-                "[文件] Ctrl+O/S/W",
-                "[章节] Ctrl+B",
-                "[视图] F9/10/12",
-                "[通道] Alt+E/G/D/T",
-                "[导出] F3-F8/F11",
-                "[帮助] Ctrl+T·F1",
-            ].map(String::from));
-        } else {
-            match self.focus {
-                Focus::Pattern => tokens.push("[EDIT] notes·Enter·Del·f".into()),
-                Focus::Control => tokens.push("[SET] ↑↓ select·←→ adj".into()),
-                Focus::History => tokens.push("[HIST] ↑↓ select·Enter".into()),
-            }
-            tokens.extend([
-                "[GLOBAL] Space·Tab·Ctrl+Z/Y",
-                "[FILE] Ctrl+O/S/W",
-                "[SECT] Ctrl+B",
-                "[VIEW] F9/10/12",
-                "[CH] Alt+E/G/D/T",
-                "[EXPORT] F3-F8/F11",
-                "[HELP] Ctrl+T·F1",
-            ].map(String::from));
-        }
         let mut spans: Vec<Span<'static>> = Vec::new();
-        for token in tokens {
-            if !spans.is_empty() {
-                spans.push(Span::styled("·", style));
-            }
-            spans.push(Span::styled(token, style));
+        let global_hints = if self.lang.is_zh() {
+            "Space 播放 · Tab 切换 · l 循环 · Ctrl+Z/Y 撤回重做 · Ctrl+T"
+        } else {
+            "Space play · Tab switch · l loop · Ctrl+Z/Y undo/redo · Ctrl+T all"
+        };
+        spans.push(Span::styled(global_hints, style));
+        for (key, group_idx, label) in shortcuts::tag_groups(self.lang) {
+            spans.push(Span::styled(" ", style));
+            let active = self.show_shortcuts && self.shortcuts_group == Some(group_idx);
+            let tag = format!("[{key} {label}]");
+            spans.push(Span::styled(
+                tag,
+                if active {
+                    theme.tab_selected_style()
+                } else {
+                    style
+                },
+            ));
         }
         spans
     }
+
 
 
 
