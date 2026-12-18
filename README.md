@@ -1,5 +1,7 @@
 # RKT (RUST-KEYGEN-TUI)
 
+> **下载、安装、更新与卸载说明见 [INSTALL.md](INSTALL.md)**（含预编译版下载、依赖安装、源码构建、安装/更新/排错）。
+
 一个用 Rust 编写的 **RKT（RUST-KEYGEN-TUI）keygen / cracktro 风格终端音乐工作站**：8 通道 Tracker 编曲、18 种多芯片/FM/采样器合成引擎（C64 SID / AdLib OPL2 / Game Boy / NES / PC Speaker / Sample PCM 等）、8 通道实时示波器，支持导入 JSON / MOD / XM / IT / WAV / MP3 / VGM，导出多种模块与音频格式，并带有完整文件操作与实时文件信息显示。界面配色与 rtop（`/DATA/GIT/repos/rtop/src/ui/theme.rs`）完全一致，并支持中英文随时切换。
 
 ## 功能总览
@@ -166,18 +168,28 @@ MOD/XM/IT 的 Pattern 最多映射到 8 个通道；模块采样与 WAV/MP3 使�
 
 教程内操作：`←`/`→` 翻页，`↑`/`↓` 逐行滚动，`PgUp`/`PgDn` 快速滚动，`1`-`9` 直接跳页，`Home` 回到顶部，`F1`/`Esc` 关闭。
 
-## 构建与运行
+## 下载、构建与安装
 
-项目位置：`/DATA/GIT/repos/RKT`（同时提供小写软链接 `/DATA/GIT/repos/rkt`），Cargo 包名与可执行文件名为小写 `rkt`；发布版同时安装/链接到 `~/.local/bin/rkt`，可直接运行 `rkt`。
+详细步骤（Release 下载与校验、系统依赖、源码构建、安装、更新、卸载、常见问题）请见 **[INSTALL.md](INSTALL.md)**。快速命令：
 
 ```bash
-cd /DATA/GIT/repos/RKT
-cargo build --release --offline
-./target/release/rkt            # 默认示例曲，中文/英文按 locale 与配置
-./target/release/rkt --lang zh
-./target/release/rkt --new
-./target/release/rkt --no-audio # 静默模式，示波器仍工作
-./target/release/rkt --load out/neon-keygen.json
+git clone https://github.com/seedcm/RKT.git
+cd RKT
+cargo build --release
+mkdir -p ~/.local/bin
+install -m 755 target/release/rkt ~/.local/bin/rkt
+```
+
+如果 Cargo 依赖已经缓存，可将构建命令换为 `cargo build --release --offline`。预编译二进制、SHA256 校验和下载方式见 [INSTALL.md](INSTALL.md) 与 [GitHub Releases](https://github.com/seedcm/RKT/releases)。
+
+运行：
+
+```bash
+rkt                  # 默认示例曲 Neon Keygen
+rkt --lang zh        # 强制中文界面
+rkt --new            # 新建空白工程
+rkt --no-audio       # 静音模式，示波器仍工作
+rkt --load out/neon-keygen.json
 ```
 
 实时播放优先通过 `paplay` / `pw-play` / `aplay` 管道输出 44.1kHz 立体声 PCM；无音频后端时自动静默时钟降级。
@@ -185,10 +197,11 @@ cargo build --release --offline
 无界面导出：
 
 ```bash
-./target/release/rkt --export-all out
-./target/release/rkt --export-wav out/a.wav --export-xm out/a.xm
-./target/release/rkt --export-it out/a.it --export-vgm out/a.vgm --export-mp3 out/a.mp3
+rkt --export-all out
+rkt --export-wav out/a.wav --export-xm out/a.xm
+rkt --export-it out/a.it --export-vgm out/a.vgm --export-mp3 out/a.mp3
 ```
+
 
 ## 快捷键
 
