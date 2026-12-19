@@ -3051,80 +3051,88 @@ impl App {
 
     fn supported_note_tokens(&self) -> Vec<String> {
         let mut out = Vec::new();
+        let solfege = [
+            ("C", "do"),
+            ("C#", "#do"),
+            ("D", "re"),
+            ("D#", "#re"),
+            ("E", "mi"),
+            ("F", "fa"),
+            ("F#", "#fa"),
+            ("G", "sol"),
+            ("G#", "#sol"),
+            ("A", "la"),
+            ("A#", "#la"),
+            ("B", "si"),
+        ];
         for octave in 0..=9u8 {
-            for base in ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] {
+            for (base, desc) in solfege {
                 let token = if base.len() == 1 {
                     format!("{base}-{octave}")
                 } else {
                     format!("{base}{octave}")
                 };
                 if crate::song::parse_note(&token).is_some() {
-                    out.push(token);
+                    out.push(format!("{token}：{desc}"));
                 }
             }
         }
-        out.push("OFF".to_string());
-        out.push("...".to_string());
-        out.push("---".to_string());
+        let zh = self.lang.is_zh();
+        out.push(format!("OFF：{}", if zh { "休止" } else { "rest" }));
+        out.push(format!("...：{}", if zh { "清空音符" } else { "clear note" }));
+        out.push(format!("---：{}", if zh { "清空音符" } else { "clear note" }));
         out
     }
 
     fn note_support_hint(&self, field: NoteField) -> (String, String) {
         let zh = self.lang.is_zh();
         match field {
-            NoteField::Note => {
-                let title = if zh {
-                    "音符（全部支持的音符：八度 0-9、# 升号；OFF 休止；... 或 --- 清空）"
-                } else {
-                    "Note (all supported: octave 0-9, # sharp; OFF rest; ... or --- clear)"
-                };
-                let body = self.supported_note_tokens().join("  ");
-                (title.to_string(), body)
-            }
+            NoteField::Note => (
+                if zh { "音符".to_string() } else { "Note".to_string() },
+                self.supported_note_tokens().join("|"),
+            ),
             NoteField::Instrument => {
-                let n = self.song.instruments.len();
-                let title = if zh {
-                    format!("乐器（-- 或 .. 或 00 = 无乐器；01..{n:02} 当前项目乐器及名称）")
-                } else {
-                    format!("Instrument (-- or .. or 00 = none; 01..{n:02} project instruments and names)")
-                };
-                let mut items = vec!["--".to_string()];
+                let mut items: Vec<String> = Vec::new();
+                let none = if zh { "无乐器" } else { "no instrument" };
+                items.push(format!("--：{none}"));
+                items.push(format!("..：{none}"));
+                items.push(format!("00：{none}"));
                 for (i, inst) in self.song.instruments.iter().enumerate() {
-                    items.push(format!("{:02} {}", i + 1, inst.name));
+                    items.push(format!("{:02}：{}", i + 1, inst.name));
                 }
-                (title, items.join("  "))
+                (
+                    if zh { "乐器".to_string() } else { "Instrument".to_string() },
+                    items.join("|"),
+                )
             }
             NoteField::Effect => {
-                let title = if zh {
-                    "效果（格式：类型 1 位 + 参数 2 位十六进制，xx = 00..FF；--- 无效果）"
-                } else {
-                    "Effect (1 type char + 2 hex parameter digits, xx = 00..FF; --- none)"
-                };
-                let body = if zh {
+                let items = if zh {
                     vec![
-                        "--- 无效果",
-                        "0xx 琶音 Arpeggio（000..0FF，如 047）",
-                        "1xx 滑音+ SlideUp（100..1FF，如 108）",
-                        "2xx 滑音- SlideDown（200..2FF，如 208）",
-                        "4xx 颤音 Vibrato（400..4FF，如 445）",
-                        "Axx 音量滑 VolumeSlide（A00..AFF，如 A03）",
+                        "---：无效果",
+                        "0xx：琶音 000-0FF 如047",
+                        "1xx：滑音加 100-1FF 如108",
+                        "2xx：滑音减 200-2FF 如208",
+                        "4xx：颤音 400-4FF 如445",
+                        "Axx：音量滑 A00-AFF 如A03",
                     ]
-                    .join("  ")
                 } else {
                     vec![
-                        "--- None",
-                        "0xx Arpeggio (000..0FF, e.g. 047)",
-                        "1xx SlideUp (100..1FF, e.g. 108)",
-                        "2xx SlideDown (200..2FF, e.g. 208)",
-                        "4xx Vibrato (400..4FF, e.g. 445)",
-                        "Axx VolumeSlide (A00..AFF, e.g. A03)",
+                        "---：None",
+                        "0xx：Arpeggio 000-0FF e.g.047",
+                        "1xx：SlideUp 100-1FF e.g.108",
+                        "2xx：SlideDown 200-2FF e.g.208",
+                        "4xx：Vibrato 400-4FF e.g.445",
+                        "Axx：VolumeSlide A00-AFF e.g.A03",
                     ]
-                    .join("  ")
                 };
-                (title.to_string(), body)
+                (
+                    if zh { "效果".to_string() } else { "Effect".to_string() },
+                    items.join("|"),
+                )
             }
         }
     }
+
 
     fn open_note_panel(&mut self) {
         let pat = self.pattern_index();
@@ -3258,8 +3266,8 @@ impl App {
         let mut lines: Vec<Line> = Vec::new();
         lines.push(Line::from(Span::styled(
             self.tr(
-                "Format: NOTE(3) + INST(2) + EFFECT(3), e.g. C-404445, G-403047, OFF, ... (spaces optional)",
-                "格式：音符(3) + 乐器(2) + 效果(3)，例如 C-404445、G-403047、OFF、...（可带空格）",
+                "Format: NOTE 3 + INST 2 + EFFECT 3, e.g. C-404445, G-403047, OFF, ..., spaces optional",
+                "格式：音符3位 + 乐器2位 + 效果3位，例如 C-404445、G-403047、OFF、...，可带空格",
             ),
             theme.text_style(),
         )));
@@ -3280,7 +3288,7 @@ impl App {
             theme.accent_style(),
         )));
         let body_width = inner.width.saturating_sub(2).max(1) as usize;
-        for chunk in wrap_words_display(&hint_body, body_width) {
+        for chunk in wrap_pipe_items(&hint_body, body_width) {
             lines.push(Line::from(Span::styled(
                 format!("  {chunk}"),
                 theme.text_style(),
@@ -6519,6 +6527,60 @@ fn format_search_row(values: &[String], widths: &[usize], gap: usize, marker: &s
 }
 
 
+fn wrap_pipe_items(body: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let items: Vec<&str> = body.split('|').collect();
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut cur_w = 0usize;
+    for item in items {
+        let iw = text_display_width(item);
+        if cur.is_empty() {
+            if iw <= width {
+                cur = item.to_string();
+                cur_w = iw;
+            } else {
+                let chunks = wrap_words_display(item, width);
+                for (ci, chunk) in chunks.iter().enumerate() {
+                    if ci + 1 < chunks.len() {
+                        lines.push(chunk.clone());
+                    } else {
+                        cur = chunk.clone();
+                        cur_w = text_display_width(&cur);
+                    }
+                }
+            }
+        } else if cur_w + 1 + iw <= width {
+            cur.push('|');
+            cur.push_str(item);
+            cur_w += 1 + iw;
+        } else {
+            cur.push('|');
+            lines.push(cur);
+            cur = String::new();
+            cur_w = 0;
+            if iw <= width {
+                cur = item.to_string();
+                cur_w = iw;
+            } else {
+                let chunks = wrap_words_display(item, width);
+                for (ci, chunk) in chunks.iter().enumerate() {
+                    if ci + 1 < chunks.len() {
+                        lines.push(chunk.clone());
+                    } else {
+                        cur = chunk.clone();
+                        cur_w = text_display_width(&cur);
+                    }
+                }
+            }
+        }
+    }
+    if !cur.is_empty() || lines.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
 fn wrap_labeled_line(label: &str, value: &str, width: usize) -> Vec<String> {
     let prefix = format!("{label}: ");
     let prefix_w = text_display_width(&prefix);
@@ -6936,24 +6998,37 @@ mod tests {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         let (note_title, note_body) = app.note_support_hint(NoteField::Note);
         assert!(note_title.contains("音符"));
-        for token in ["C-4", "C#4", "B-8", "OFF", "...", "---"] {
-            assert!(note_body.contains(token), "missing note token {token}");
+        for token in ["C-4：do", "C#4：#do", "B-8：si", "OFF：休止", "...：清空音符", "---：清空音符"] {
+            assert!(note_body.contains(token), "missing note hint {token}");
         }
+        assert!(note_body.contains('|'), "items must be separated by |");
+        assert!(!note_body.contains('(') && !note_body.contains('（'), "no parentheses");
         let (inst_title, inst_body) = app.note_support_hint(NoteField::Instrument);
         assert!(inst_title.contains("乐器"));
-        assert!(inst_body.contains("--"));
+        assert!(inst_body.contains("--：无乐器"));
         for (i, inst) in app.song.instruments.iter().enumerate() {
             assert!(
-                inst_body.contains(&format!("{:02} {}", i + 1, inst.name)),
+                inst_body.contains(&format!("{:02}：{}", i + 1, inst.name)),
                 "missing instrument {}",
                 inst.name
             );
         }
+        assert!(!inst_body.contains('(') && !inst_body.contains('（'));
         let (eff_title, eff_body) = app.note_support_hint(NoteField::Effect);
         assert!(eff_title.contains("效果"));
-        for token in ["---", "0xx", "1xx", "2xx", "4xx", "Axx"] {
+        for token in ["---：无效果", "0xx：琶音", "1xx：滑音加", "2xx：滑音减", "4xx：颤音", "Axx：音量滑"] {
             assert!(eff_body.contains(token), "missing effect hint {token}");
         }
+        assert!(eff_body.contains('|'));
+        assert!(!eff_body.contains('(') && !eff_body.contains('（'), "no parentheses");
+        // Pipe-separated wrapping preserves item separators.
+        let wrapped = wrap_pipe_items("A-1：do|B-2：re|C-3：mi", 10);
+        assert!(wrapped.len() > 1);
+        for line in &wrapped {
+            assert!(text_display_width(line) <= 10, "line too wide: {line}");
+        }
+        let joined: String = wrapped.join("");
+        assert_eq!(joined.matches('|').count(), 2, "all separators preserved: {wrapped:?}");
         // Realtime switching: clear -> Note, type complete note -> Instrument,
         // type complete instrument -> Effect.
         app.open_note_panel();
