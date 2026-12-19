@@ -6548,7 +6548,7 @@ fn wrap_pipe_items(body: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut cur_w = 0usize;
-    let mut push_item_chunks = |lines: &mut Vec<String>, cur: &mut String, cur_w: &mut usize, item: &str| {
+    let push_item_chunks = |lines: &mut Vec<String>, cur: &mut String, cur_w: &mut usize, item: &str| {
         let iw = text_display_width(item);
         if iw <= width {
             *cur = item.to_string();
