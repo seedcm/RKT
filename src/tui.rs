@@ -255,10 +255,203 @@ struct PatternSearchPanel {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+enum LayoutNode {
+    Leaf(usize),
+    Split {
+        axis: u8, // 0 = horizontal split (left/right), 1 = vertical split (top/bottom)
+        ratio: f32,
+        first: Box<LayoutNode>,
+        second: Box<LayoutNode>,
+    },
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 struct LayoutConfig {
-    /// Fractions [x, y, w, h] relative to the body area for:
-    /// scope, pattern, jianpu, hardware, controls, history.
-    rects: [[f32; 4]; 6],
+    root: LayoutNode,
+}
+
+impl LayoutNode {
+    fn contains(&self, target: usize) -> bool {
+        match self {
+            LayoutNode::Leaf(id) => *id == target,
+            LayoutNode::Split { first, second, .. } => {
+                first.contains(target) || second.contains(target)
+            }
+        }
+    }
+
+    fn layout(&self, area: Rect, out: &mut [Rect; 6]) {
+        match self {
+            LayoutNode::Leaf(id) => {
+                if *id < 6 {
+                    out[*id] = area;
+                }
+            }
+            LayoutNode::Split { axis, ratio, first, second } => {
+                let (a, b) = split_layout_area(area, *axis, *ratio);
+                first.layout(a, out);
+                second.layout(b, out);
+            }
+        }
+    }
+
+    fn adjust(&mut self, target: usize, want_axis: u8, sign: i32, delta: f32) -> bool {
+        match self {
+            LayoutNode::Leaf(_) => false,
+            LayoutNode::Split { axis, ratio, first, second } => {
+                let in_first = first.contains(target);
+                let in_second = second.contains(target);
+                if !in_first && !in_second {
+                    return false;
+                }
+                let child = if in_first { first.as_mut() } else { second.as_mut() };
+                if child.adjust(target, want_axis, sign, delta) {
+                    return true;
+                }
+                if *axis == want_axis {
+                    let change = if in_first {
+                        sign as f32 * delta
+                    } else {
+                        -sign as f32 * delta
+                    };
+                    *ratio = (*ratio + change).clamp(0.05, 0.95);
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
+    fn swap_leaves(&mut self, a: usize, b: usize) {
+        match self {
+            LayoutNode::Leaf(id) => {
+                if *id == a {
+                    *id = b;
+                } else if *id == b {
+                    *id = a;
+                }
+            }
+            LayoutNode::Split { first, second, .. } => {
+                first.swap_leaves(a, b);
+                second.swap_leaves(a, b);
+            }
+        }
+    }
+}
+
+fn split_layout_area(area: Rect, axis: u8, ratio: f32) -> (Rect, Rect) {
+    let r = ratio.clamp(0.05, 0.95);
+    if axis == 0 {
+        let w = ((area.width as f32 * r).round() as u16).clamp(1, area.width.saturating_sub(1).max(1));
+        let first = Rect::new(area.x, area.y, w, area.height);
+        let second = Rect::new(area.x + w, area.y, area.width.saturating_sub(w), area.height);
+        (first, second)
+    } else {
+        let h = ((area.height as f32 * r).round() as u16).clamp(1, area.height.saturating_sub(1).max(1));
+        let first = Rect::new(area.x, area.y, area.width, h);
+        let second = Rect::new(area.x, area.y + h, area.width, area.height.saturating_sub(h));
+        (first, second)
+    }
+}
+
+fn find_layout_neighbor(rects: &[Rect; 6], panel: usize, dx: i32, dy: i32) -> Option<usize> {
+    let r = rects.get(panel).copied()?;
+    if r.width == 0 || r.height == 0 {
+        return None;
+    }
+    let mut best: Option<(usize, u32)> = None;
+    for (i, o) in rects.iter().enumerate() {
+        if i == panel || o.width == 0 || o.height == 0 {
+            continue;
+        }
+        let overlap_x = (r.x + r.width).min(o.x + o.width).saturating_sub(r.x.max(o.x)) as u32;
+        let overlap_y = (r.y + r.height).min(o.y + o.height).saturating_sub(r.y.max(o.y)) as u32;
+        let (touching, overlap) = if dx < 0 {
+            (o.x + o.width == r.x, overlap_y)
+        } else if dx > 0 {
+            (o.x == r.x + r.width, overlap_y)
+        } else if dy < 0 {
+            (o.y + o.height == r.y, overlap_x)
+        } else {
+            (o.y == r.y + r.height, overlap_x)
+        };
+        if touching && overlap > 0 {
+            if best.map(|(_, s)| overlap > s).unwrap_or(true) {
+                best = Some((i, overlap));
+            }
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+fn default_layout_tree() -> LayoutNode {
+    let body = Rect::new(0, 0, 120, 40);
+    let rects = [
+        Rect::new(0, 0, 78, 8),
+        Rect::new(0, 8, 78, 32),
+        Rect::new(78, 0, 42, 8),
+        Rect::new(78, 8, 42, 14),
+        Rect::new(78, 22, 42, 10),
+        Rect::new(78, 32, 42, 8),
+    ];
+    auto_layout_tree(true, body, &rects).root
+}
+
+fn chain_layout(ids: &[usize], heights: &[u16]) -> LayoutNode {
+    if ids.len() == 1 {
+        return LayoutNode::Leaf(ids[0]);
+    }
+    let total: u32 = heights.iter().map(|h| *h as u32).sum::<u32>().max(1);
+    let ratio = (heights[0] as f32 / total as f32).clamp(0.05, 0.95);
+    LayoutNode::Split {
+        axis: 1,
+        ratio,
+        first: Box::new(LayoutNode::Leaf(ids[0])),
+        second: Box::new(chain_layout(&ids[1..], &heights[1..])),
+    }
+}
+
+fn auto_layout_tree(wide: bool, body: Rect, rects: &[Rect; 6]) -> LayoutConfig {
+    let bw = body.width.max(1) as f32;
+    let bh = body.height.max(1) as f32;
+    if wide {
+        let left_w = rects[1].width.max(1) as f32;
+        let root_ratio = (left_w / bw).clamp(0.05, 0.95);
+        let left_ratio = (rects[0].height as f32 / bh).clamp(0.05, 0.95);
+        let right_heights = [
+            rects[2].height.max(1),
+            rects[3].height.max(1),
+            rects[4].height.max(1),
+            rects[5].height.max(1),
+        ];
+        let right = chain_layout(&[2, 3, 4, 5], &right_heights);
+        let left = LayoutNode::Split {
+            axis: 1,
+            ratio: left_ratio,
+            first: Box::new(LayoutNode::Leaf(0)),
+            second: Box::new(LayoutNode::Leaf(1)),
+        };
+        LayoutConfig {
+            root: LayoutNode::Split {
+                axis: 0,
+                ratio: root_ratio,
+                first: Box::new(left),
+                second: Box::new(right),
+            },
+        }
+    } else {
+        let heights = [
+            rects[0].height.max(1),
+            rects[1].height.max(1),
+            rects[2].height.max(1),
+            rects[3].height.max(1),
+            rects[4].height.max(1),
+            rects[5].height.max(1),
+        ];
+        LayoutConfig {
+            root: chain_layout(&[0, 1, 2, 3, 4, 5], &heights),
+        }
+    }
 }
 
 struct App {
@@ -4051,6 +4244,117 @@ impl App {
         self.set_msg_bi(label.to_string(), label.to_string());
     }
 
+    fn focused_layout_panel(&self) -> usize {
+        match self.focus {
+            Focus::Pattern => 1,
+            Focus::Control => 4,
+            Focus::History => 5,
+        }
+    }
+
+    fn layout_panel_label(&self, panel: usize) -> String {
+        let zh = self.lang.is_zh();
+        let labels = if zh {
+            ["示波器", "编曲", "简谱", "硬件", "歌曲与乐器", "历史记录"]
+        } else {
+            ["Scope", "Pattern", "Jianpu", "Hardware", "Song & Instrument", "History"]
+        };
+        labels[panel.min(5)].to_string()
+    }
+
+    fn layout_focus_message(&mut self) {
+        let panel = self.focused_layout_panel();
+        self.layout_selected = panel;
+        let name = self.layout_panel_label(panel);
+        self.set_msg_bi(
+            format!("Layout focus: {name} · arrows resize · Alt+arrows swap"),
+            format!("布局焦点：{name} · 方向键调整大小 · Alt+方向与周围窗口对调"),
+        );
+    }
+
+    fn layout_resize_focused(&mut self, axis: u8, sign: i32) -> bool {
+        let body = self.last_body_rect;
+        if body.width == 0 || body.height == 0 {
+            return false;
+        }
+        let panel = self.focused_layout_panel();
+        let delta = if axis == 0 {
+            (2.0 / body.width as f32).max(0.005)
+        } else {
+            (1.0 / body.height as f32).max(0.005)
+        };
+        let mut rects = [Rect::default(); 6];
+        let changed = if let Some(cfg) = self.layout_config.as_mut() {
+            let ok = cfg.root.adjust(panel, axis, sign, delta);
+            if ok {
+                cfg.root.layout(body, &mut rects);
+            }
+            ok
+        } else {
+            false
+        };
+        if !changed {
+            return false;
+        }
+        self.panel_rects = rects;
+        let name = self.layout_panel_label(panel);
+        let (dw, dh) = (rects[panel].width, rects[panel].height);
+        let action_zh = match (axis, sign) {
+            (0, s) if s < 0 => "宽度减少",
+            (0, _) => "宽度增加",
+            (_, s) if s < 0 => "高度减少",
+            _ => "高度增加",
+        };
+        let action_en = match (axis, sign) {
+            (0, s) if s < 0 => "width decreased",
+            (0, _) => "width increased",
+            (_, s) if s < 0 => "height decreased",
+            _ => "height increased",
+        };
+        self.set_msg_bi(
+            format!("{action_en}: {name} {dw}x{dh}"),
+            format!("{action_zh}：{name} {dw}x{dh}"),
+        );
+        true
+    }
+
+    fn layout_swap_neighbor(&mut self, dx: i32, dy: i32) -> bool {
+        let body = self.last_body_rect;
+        if body.width == 0 || body.height == 0 {
+            return false;
+        }
+        let panel = self.focused_layout_panel();
+        let neighbor = {
+            let Some(cfg) = self.layout_config.as_ref() else {
+                return false;
+            };
+            let mut rects = [Rect::default(); 6];
+            cfg.root.layout(body, &mut rects);
+            find_layout_neighbor(&rects, panel, dx, dy)
+        };
+        let Some(nb) = neighbor else {
+            let name = self.layout_panel_label(panel);
+            self.set_msg_bi(
+                format!("No adjacent window to swap with from {name}"),
+                format!("{name} 窗口该方向没有可对调的相邻窗口"),
+            );
+            return false;
+        };
+        let mut rects = [Rect::default(); 6];
+        if let Some(cfg) = self.layout_config.as_mut() {
+            cfg.root.swap_leaves(panel, nb);
+            cfg.root.layout(body, &mut rects);
+        }
+        self.panel_rects = rects;
+        let a_name = self.layout_panel_label(panel);
+        let b_name = self.layout_panel_label(nb);
+        self.set_msg_bi(
+            format!("Swapped {a_name} with {b_name}"),
+            format!("已与 {b_name} 窗口对调：{a_name} ↔ {b_name}"),
+        );
+        true
+    }
+
     fn start_or_stop_layout_edit(&mut self) {
         if self.layout_edit {
             if let Some(cfg) = self.layout_config.clone() {
@@ -4071,26 +4375,21 @@ impl App {
             return;
         }
         if self.layout_config.is_none() {
-            if self.last_body_rect.width > 0 && self.last_body_rect.height > 0 {
-                self.layout_config = Some(load_layout_for_rects(&self.panel_rects, self.last_body_rect));
+            let body = self.last_body_rect;
+            if body.width > 0 && body.height > 0 {
+                let wide = body.width >= 76;
+                self.layout_config = Some(auto_layout_tree(wide, body, &self.panel_rects));
             } else {
-                let mut rects = [[0.0f32; 4]; 6];
-                rects[0] = [0.0, 0.0, 0.65, 0.2];
-                rects[1] = [0.0, 0.2, 0.65, 0.8];
-                rects[2] = [0.65, 0.0, 0.35, 0.25];
-                rects[3] = [0.65, 0.25, 0.35, 0.35];
-                rects[4] = [0.65, 0.60, 0.35, 0.25];
-                rects[5] = [0.65, 0.85, 0.35, 0.15];
-                self.layout_config = Some(LayoutConfig { rects });
+                self.layout_config = Some(LayoutConfig { root: default_layout_tree() });
             }
         }
         self.layout_before_edit = self.layout_config.clone();
         self.layout_edit = true;
-        self.layout_selected = 0;
         self.maximized = false;
+        self.layout_selected = self.focused_layout_panel();
         self.set_msg_bi(
-            "Layout edit: 1-6 select panel · arrows/hjkl move · -/= width · [/] height · Ctrl+0 save · Esc cancel".into(),
-            "布局调整：1-6 选择窗口 · 方向键/hjkl 移动 · -/= 宽 · [/] 高 · Ctrl+0 保存 · Esc 取消".into(),
+            "Layout edit: arrows resize (←/→ width, ↑/↓ height) · Alt+arrows swap neighbors · Ctrl+1/2/3 focus · Ctrl+0 save · Esc cancel".into(),
+            "布局调整：方向键调整大小（←/→ 宽度，↑/↓ 高度）· Alt+方向与周围窗口对调 · Ctrl+1/2/3 切换焦点窗口 · Ctrl+0 保存 · Esc 取消".into(),
         );
     }
 
@@ -4107,83 +4406,45 @@ impl App {
             self.set_msg_bi("Layout edit cancelled".into(), "已取消布局调整".into());
             return true;
         }
-        let bw = self.last_body_rect.width.max(1) as f32;
-        let bh = self.last_body_rect.height.max(1) as f32;
-        let dx = 1.0 / bw;
-        let dy = 1.0 / bh;
-        let mut changed = false;
-        match key.code {
-            KeyCode::Char(c @ '1'..='6') => {
-                self.layout_selected = c.to_digit(10).unwrap_or(1) as usize - 1;
-                changed = true;
-            }
-            KeyCode::Left | KeyCode::Char('h') | KeyCode::Char('H') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[0] = (r[0] - dx).clamp(0.0, (1.0 - r[2]).max(0.0));
+        if ctrl && !alt {
+            match key.code {
+                KeyCode::Char('1') => {
+                    self.focus = Focus::Pattern;
+                    self.layout_focus_message();
+                    return true;
                 }
-                changed = true;
-            }
-            KeyCode::Right | KeyCode::Char('l') | KeyCode::Char('L') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[0] = (r[0] + dx).clamp(0.0, (1.0 - r[2]).max(0.0));
+                KeyCode::Char('2') => {
+                    self.focus = Focus::Control;
+                    self.layout_focus_message();
+                    return true;
                 }
-                changed = true;
-            }
-            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[1] = (r[1] - dy).clamp(0.0, (1.0 - r[3]).max(0.0));
+                KeyCode::Char('3') => {
+                    self.focus = Focus::History;
+                    self.layout_focus_message();
+                    return true;
                 }
-                changed = true;
+                _ => {}
             }
-            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[1] = (r[1] + dy).clamp(0.0, (1.0 - r[3]).max(0.0));
-                }
-                changed = true;
-            }
-            KeyCode::Char('-') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[2] = (r[2] - dx).max(4.0 / bw).min(1.0 - r[0]);
-                }
-                changed = true;
-            }
-            KeyCode::Char('=') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[2] = (r[2] + dx).max(4.0 / bw).min(1.0 - r[0]);
-                }
-                changed = true;
-            }
-            KeyCode::Char('[') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[3] = (r[3] - dy).max(4.0 / bh).min(1.0 - r[1]);
-                }
-                changed = true;
-            }
-            KeyCode::Char(']') => {
-                if let Some(cfg) = self.layout_config.as_mut() {
-                    let r = &mut cfg.rects[self.layout_selected.min(5)];
-                    r[3] = (r[3] + dy).max(4.0 / bh).min(1.0 - r[1]);
-                }
-                changed = true;
-            }
-            _ => {}
         }
-        if changed {
-            let labels = ["示波器", "编曲", "简谱", "硬件", "歌曲与乐器", "历史记录"];
-            let labels_en = ["Scope", "Pattern", "Jianpu", "Hardware", "Song & Instrument", "History"];
-            let name = if self.lang.is_zh() { labels[self.layout_selected.min(5)] } else { labels_en[self.layout_selected.min(5)] };
-            self.set_msg_bi(
-                format!("Layout: selected {name} · Ctrl+0 save"),
-                format!("布局调整：已选 {name} · Ctrl+0 保存"),
-            );
+        let dir = match key.code {
+            KeyCode::Left => Some((-1, 0)),
+            KeyCode::Right => Some((1, 0)),
+            KeyCode::Up => Some((0, -1)),
+            KeyCode::Down => Some((0, 1)),
+            _ => None,
+        };
+        if let Some((dx, dy)) = dir {
+            if alt {
+                self.layout_swap_neighbor(dx, dy);
+            } else if dx != 0 {
+                self.layout_resize_focused(0, dx);
+            } else {
+                self.layout_resize_focused(1, dy);
+            }
+            return true;
         }
+        // Other layout-editing shortcuts (old panel selection/move/width/height keys)
+        // are intentionally removed; only the keys above remain active.
         true
     }
 
@@ -4553,13 +4814,11 @@ impl App {
         }
         let width = area.width.max(1) as usize;
         let header_all = self.header_lines(width);
-        let (hint_lines, msg_lines) = self.footer_lines(width);
-        let max_header = area.height.saturating_sub(6).max(1) as usize;
+        let footer_all = self.footer_lines(width);
+        let max_header = area.height.saturating_sub(7).max(1) as usize;
         let header_h = header_all.len().clamp(1, max_header) as u16;
         let header_lines: Vec<Line> = header_all.into_iter().take(header_h as usize).collect();
-        let mut footer_all = hint_lines;
-        footer_all.extend(msg_lines);
-        let max_footer = area.height.saturating_sub(header_h + 5).max(1) as usize;
+        let max_footer = area.height.saturating_sub(header_h + 4).max(1) as usize;
         let footer_h = footer_all.len().clamp(1, max_footer) as u16;
         let footer_lines: Vec<Line> = footer_all.into_iter().take(footer_h as usize).collect();
         let chunks = Layout::default()
@@ -4572,9 +4831,7 @@ impl App {
         if self.layout_edit || self.layout_config.is_some() {
             if let Some(cfg) = self.layout_config.clone() {
                 let mut rects = [Rect::default(); 6];
-                for i in 0..6 {
-                    rects[i] = rect_from_fraction(body, cfg.rects[i]);
-                }
+                cfg.root.layout(body, &mut rects);
                 self.panel_rects = rects;
                 let pattern_rect = rects[1];
                 let channel_cols = self.channel_columns(pattern_rect.width.saturating_sub(2) as usize);
@@ -4693,18 +4950,29 @@ impl App {
     }
 
     fn header_lines(&self, width: usize) -> Vec<Line<'static>> {
-        wrap_styled_spans(self.header_spans(), width.max(1))
+        let w = width.max(1);
+        let line1 = clip_spans_to_width(self.header_line1_spans(), w);
+        let line2 = clip_spans_to_width(self.header_line2_spans(), w);
+        vec![Line::from(line1), Line::from(line2)]
     }
 
+    #[cfg(test)]
     fn header_spans(&self) -> Vec<Span<'static>> {
+        let muted = self.theme.muted_style();
+        let mut out = self.header_line1_spans();
+        out.push(Span::styled(" · ", muted));
+        out.extend(self.header_line2_spans());
+        out
+    }
+
+    fn header_line1_spans(&self) -> Vec<Span<'static>> {
         let theme = self.theme;
         let muted = theme.muted_style();
-        let playing = self.last_info.playing;
         let zh = self.lang.is_zh();
-        let sep = || Span::styled("  ·  ", muted);
+        let sep = || Span::styled(" · ", muted);
         let mut spans: Vec<Span<'static>> = Vec::new();
         spans.push(Span::styled(" RKT ", theme.accent_style()));
-        spans.push(Span::styled("RUST-KEYGEN-TUI 0.5.0", muted));
+        spans.push(Span::styled("0.5.0", muted));
         spans.push(sep());
         spans.push(Span::styled(
             self.song.title.clone(),
@@ -4726,11 +4994,11 @@ impl App {
         } else {
             (format!("SPD {}", self.song.speed), false)
         };
-        spans.push(Span::styled(format!("BPM {}  ", self.song.bpm), muted));
         spans.push(Span::styled(
-            spd_text,
+            format!("BPM {} {}", self.song.bpm, spd_text),
             if spd_active { theme.tab_selected_style() } else { muted },
         ));
+        spans.push(sep());
         let loop_hdr = match (self.loop_start, self.loop_end) {
             (Some(s), Some(e)) => format!("  {} {}-{}", self.tr("LOOP ROWS", "循环行"), s + 1, e + 1),
             _ => String::new(),
@@ -4738,7 +5006,7 @@ impl App {
         let has_loop_hdr = !loop_hdr.is_empty();
         spans.push(Span::styled(
             format!(
-                "  INST {:02}/{:02}  OCT {}{}",
+                "INST {:02}/{:02} OCT {}{}",
                 self.current_inst + 1,
                 self.song.instruments.len().max(1),
                 self.octave,
@@ -4746,12 +5014,17 @@ impl App {
             ),
             if has_loop_hdr { theme.tab_selected_style() } else { muted },
         ));
+        spans.push(sep());
+        spans.push(Span::styled(
+            self.tr("JIANPU 1-7", "简谱1-7").to_string(),
+            theme.accent_style(),
+        ));
+        spans.push(sep());
         let global_label = self
             .song
             .global_engine
             .map(|s| s.label_in(zh))
             .unwrap_or(self.tr("follow instruments", "跟随乐器"));
-        spans.push(sep());
         spans.push(Span::styled(
             format!("{} {}", self.tr("ENGINE", "引擎"), global_label),
             if self.song.global_engine.is_some() {
@@ -4760,81 +5033,10 @@ impl App {
                 muted
             },
         ));
-        let overridden: Vec<String> = self
-            .song
-            .channel_engines
-            .iter()
-            .enumerate()
-            .filter_map(|(i, eng)| eng.map(|_| format!("CH{}", i + 1)))
-            .collect();
-        if !overridden.is_empty() {
-            spans.push(sep());
-            spans.push(Span::styled(
-                format!("{} {}", self.tr("CH ENG", "通道引擎"), overridden.join(",")),
-                theme.tab_selected_style(),
-            ));
-        }
-        let muted_list: Vec<String> = self
-            .song
-            .channel_muted
-            .iter()
-            .enumerate()
-            .filter_map(|(i, muted)| muted.then(|| format!("CH{}", i + 1)))
-            .collect();
-        if !muted_list.is_empty() {
-            spans.push(sep());
-            spans.push(Span::styled(
-                format!("{} {}", self.tr("MUTED", "关闭通道"), muted_list.join(",")),
-                theme.red_highlight_style(),
-            ));
-        }
-        spans.push(sep());
-        spans.push(Span::styled(
-            self.lang.display().to_string(),
-            if self.lang != self.initial_lang {
-                theme.tab_selected_style()
-            } else {
-                muted
-            },
-        ));
-        spans.push(sep());
-        spans.push(Span::styled(
-            self.tr("JIANPU 1-7", "简谱 1-7").to_string(),
-            theme.tab_selected_style(),
-        ));
         spans.push(sep());
         spans.push(Span::styled(
             format!(
-                "{} {}",
-                self.tr("KEY SOUND", "按键发声"),
-                if self.key_audition { self.tr("on", "开") } else { self.tr("off", "关") }
-            ),
-            if self.key_audition {
-                theme.tab_selected_style()
-            } else {
-                muted
-            },
-        ));
-        spans.push(sep());
-        let play_text = if playing {
-            format!(
-                " ▶ {} {}/{} row {:02} ",
-                self.tr("PLAY", "播放"),
-                self.last_info.order_pos + 1,
-                self.song.order.len(),
-                self.last_info.row + 1
-            )
-        } else {
-            format!(" ■ {} ", self.tr("STOP", "停止"))
-        };
-        spans.push(Span::styled(
-            play_text,
-            if playing { theme.tab_selected_style() } else { muted },
-        ));
-        spans.push(sep());
-        spans.push(Span::styled(
-            format!(
-                "{} {:02}/{:02}  Pattern {:02}/{:02}",
+                "{} {:02}/{:02} P{:02}/{:02}",
                 self.tr("ORDER", "顺序"),
                 self.order_slot + 1,
                 self.song.order.len(),
@@ -4842,28 +5044,6 @@ impl App {
                 self.song.patterns.len()
             ),
             muted,
-        ));
-        spans.push(sep());
-        spans.push(Span::styled(
-            format!(
-                "{} {}",
-                self.tr("LOOP", "循环"),
-                if self.song.loop_song { self.tr("on", "开") } else { self.tr("off", "关") }
-            ),
-            if self.song.loop_song {
-                theme.tab_selected_style()
-            } else {
-                muted
-            },
-        ));
-        spans.push(sep());
-        spans.push(Span::styled(
-            format!("{} {}", self.tr("SCOPE", "示波器"), self.scope_mode.label(self.lang)),
-            if self.scope_mode != ScopeMode::All {
-                theme.tab_selected_style()
-            } else {
-                muted
-            },
         ));
         if let Some(sec) = self.song.sections.iter().find(|s| s.order == self.order_slot) {
             spans.push(sep());
@@ -4885,14 +5065,12 @@ impl App {
             }
         }
         spans.push(sep());
-        spans.push(Span::styled(format!("{}: ", self.tr("FORMAT", "格式")), muted));
         let format_label = self
             .file_format
             .map(|f| f.label())
             .unwrap_or(self.tr("NEW", "新建"));
         spans.push(Span::styled(format_label.to_string(), theme.accent_style()));
         spans.push(sep());
-        spans.push(Span::styled(format!("{}: ", self.tr("SIZE", "大小")), muted));
         spans.push(Span::styled(format_size(self.file_size), theme.ok_style()));
         if self.dirty {
             let modified_chs: Vec<String> = (0..CHANNELS)
@@ -4900,18 +5078,15 @@ impl App {
                 .map(|ch| format!("CH{}", ch + 1))
                 .collect();
             let text = if modified_chs.is_empty() {
-                self.tr(" · modified *", " · 已修改 *").to_string()
+                self.tr("modified *", "已修改 *").to_string()
             } else {
-                format!(
-                    " · {} {} *",
-                    self.tr("modified", "已修改"),
-                    modified_chs.join(",")
-                )
+                format!("{} {} *", self.tr("modified", "已修改"), modified_chs.join(","))
             };
+            spans.push(sep());
             spans.push(Span::styled(text, theme.yellow_highlight_style()));
         }
         spans.push(sep());
-        spans.push(Span::styled(format!("{}: ", self.tr("FILE", "文件")), muted));
+        spans.push(Span::styled(format!("{} ", self.tr("FILE", "文件")), muted));
         let path_text = self
             .current_path
             .as_ref()
@@ -4921,8 +5096,127 @@ impl App {
         spans
     }
 
-
-
+    fn header_line2_spans(&self) -> Vec<Span<'static>> {
+        let theme = self.theme;
+        let muted = theme.muted_style();
+        let zh = self.lang.is_zh();
+        let playing = self.last_info.playing;
+        let sep = || Span::styled(" · ", muted);
+        let mut spans: Vec<Span<'static>> = Vec::new();
+        let mut first = true;
+        let add_tag = |spans: &mut Vec<Span<'static>>,
+                          first: &mut bool,
+                          label: String,
+                          key: &str,
+                          style: ratatui::style::Style| {
+            if !*first {
+                spans.push(sep());
+            }
+            *first = false;
+            spans.push(Span::styled(label, style));
+            spans.push(Span::styled(format!(" [{}]", key), muted));
+        };
+        let play_label = if playing {
+            format!("▶ {}", self.tr("PLAY", "播放"))
+        } else {
+            format!("■ {}", self.tr("STOP", "停止"))
+        };
+        add_tag(
+            &mut spans,
+            &mut first,
+            play_label,
+            "Space",
+            if playing { theme.tab_selected_style() } else { muted },
+        );
+        let key_sound_label = format!(
+            "{} {}",
+            self.tr("KEY SOUND", "按键发声"),
+            if self.key_audition { self.tr("on", "开") } else { self.tr("off", "关") }
+        );
+        add_tag(
+            &mut spans,
+            &mut first,
+            key_sound_label,
+            "\\",
+            if self.key_audition { theme.tab_selected_style() } else { muted },
+        );
+        let loop_label = format!(
+            "{} {}",
+            self.tr("LOOP", "循环"),
+            if self.song.loop_song { self.tr("on", "开") } else { self.tr("off", "关") }
+        );
+        add_tag(
+            &mut spans,
+            &mut first,
+            loop_label,
+            "F8",
+            if self.song.loop_song { theme.tab_selected_style() } else { muted },
+        );
+        let scope_short = match (self.scope_mode, zh) {
+            (ScopeMode::Mix, true) => "混合",
+            (ScopeMode::Mix, false) => "MIX",
+            (ScopeMode::All, true) => "全部",
+            (ScopeMode::All, false) => "ALL",
+            (ScopeMode::Active, true) => "活动",
+            (ScopeMode::Active, false) => "ACTIVE",
+        };
+        let scope_label = format!("{} {}", self.tr("SCOPE", "示波器"), scope_short);
+        add_tag(
+            &mut spans,
+            &mut first,
+            scope_label,
+            "F9",
+            if self.scope_mode != ScopeMode::All {
+                theme.tab_selected_style()
+            } else {
+                muted
+            },
+        );
+        add_tag(
+            &mut spans,
+            &mut first,
+            self.lang.display().to_string(),
+            "F11",
+            if self.lang != self.initial_lang {
+                theme.tab_selected_style()
+            } else {
+                muted
+            },
+        );
+        let overridden: Vec<String> = self
+            .song
+            .channel_engines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, eng)| eng.map(|_| format!("CH{}", i + 1)))
+            .collect();
+        if !overridden.is_empty() {
+            add_tag(
+                &mut spans,
+                &mut first,
+                format!("{} {}", self.tr("CH ENG", "通道引擎"), overridden.join(",")),
+                "b",
+                theme.tab_selected_style(),
+            );
+        }
+        let muted_list: Vec<String> = self
+            .song
+            .channel_muted
+            .iter()
+            .enumerate()
+            .filter_map(|(i, muted)| muted.then(|| format!("CH{}", i + 1)))
+            .collect();
+        if !muted_list.is_empty() {
+            add_tag(
+                &mut spans,
+                &mut first,
+                format!("{} {}", self.tr("MUTED", "关闭通道"), muted_list.join(",")),
+                "s",
+                theme.red_highlight_style(),
+            );
+        }
+        spans
+    }
 
     fn draw_pattern(&mut self, frame: &mut Frame, area: Rect, cols: ChannelCols) {
         let theme = self.theme;
@@ -5505,23 +5799,31 @@ impl App {
     }
 
 
-    fn footer_lines(&self, width: usize) -> (Vec<Line<'static>>, Vec<Line<'static>>) {
+    fn footer_lines(&self, width: usize) -> Vec<Line<'static>> {
         let w = width.max(1);
-        let hints = wrap_styled_spans(self.footer_hint_spans(), w);
         let theme = self.theme;
+        let muted = theme.muted_style();
         let msg_style = if self.message_is_error {
             theme.error_style().add_modifier(Modifier::BOLD)
         } else {
             theme.ok_style()
         };
-        let msgs = wrap_styled_spans(
-            vec![Span::styled(format!(" {}", self.message), msg_style)],
-            w,
-        )
-        .into_iter()
-        .take(2)
-        .collect();
-        (hints, msgs)
+        let f12 = if self.lang.is_zh() { "F12 帮助" } else { "F12 Help" };
+        let f12_w = text_display_width(f12);
+        let avail = w.saturating_sub(f12_w);
+        let msg = truncate_display(&self.message, avail);
+        let msg_w = text_display_width(&msg);
+        let pad = w.saturating_sub(msg_w + f12_w);
+        let line1 = Line::from(vec![
+            Span::styled(msg, msg_style),
+            Span::styled(" ".repeat(pad), muted),
+            Span::styled(f12.to_string(), muted),
+        ]);
+        let items = self.footer_hint_items();
+        let packed = pack_footer_hint_lines(&items, w);
+        let line2 = Line::from(Span::styled(packed[0].clone(), muted));
+        let line3 = Line::from(Span::styled(packed[1].clone(), muted));
+        vec![line1, line2, line3]
     }
 
     fn channel_display_state(&self, pat_idx: usize, row: usize, ch: usize) -> (Cell, Option<u8>, Option<usize>) {
@@ -5920,113 +6222,257 @@ impl App {
         frame.render_widget(Paragraph::new(lines), inner);
     }
 
-    fn footer_hint_spans(&self) -> Vec<Span<'static>> {
-        let theme = self.theme;
-        let style = theme.muted_style();
+    fn footer_hint_items(&self) -> Vec<String> {
         let zh = self.lang.is_zh();
-        let modal_hint: Option<&'static str> = if self.layout_edit {
-            Some(if zh {
-                "布局调整：1-6 选择窗口 · ←→↑↓/hljk 移动 · -/= 宽度 · [/] 高度 · Ctrl+0 保存 · Esc 取消"
+        if self.layout_edit {
+            return if zh {
+                vec![
+                    "←→ 减少/增加宽度",
+                    "↑↓ 减少/增加高度",
+                    "Alt+←→↑↓ 与周围窗口对调",
+                    "Ctrl+1/2/3 切换焦点窗口",
+                    "Ctrl+0 保存",
+                    "Alt+0 或 Ctrl+Shift+0 保存",
+                    "Esc 取消",
+                ]
+                .into_iter()
+                .map(String::from)
+                .collect()
             } else {
-                "Layout edit: 1-6 select · arrows/hjkl move · -/= width · [/] height · Ctrl+0 save · Esc cancel"
-            })
-        } else if self.file_prompt.is_some() {
-            Some(if zh {
-                "文件路径：Enter 确认 · Esc 取消 · Ctrl+U 清空 · ←/→ Home/End · Backspace/Delete 删除"
+                vec![
+                    "←→ decrease/increase width",
+                    "↑↓ decrease/increase height",
+                    "Alt+arrows swap with neighbor",
+                    "Ctrl+1/2/3 switch focused window",
+                    "Ctrl+0 save",
+                    "Alt+0 or Ctrl+Shift+0 save",
+                    "Esc cancel",
+                ]
+                .into_iter()
+                .map(String::from)
+                .collect()
+            };
+        }
+        if self.file_prompt.is_some() || self.section_prompt.is_some() {
+            return if zh {
+                vec![
+                    "Enter 确认",
+                    "Esc 取消",
+                    "Ctrl+U 清空",
+                    "←/→ Home/End 移动光标",
+                    "Backspace/Delete 删除",
+                ]
+                .into_iter()
+                .map(String::from)
+                .collect()
             } else {
-                "File path: Enter confirm · Esc cancel · Ctrl+U clear · ←/→ Home/End · Backspace/Delete erase"
-            })
-        } else if self.section_prompt.is_some() {
-            Some(if zh {
-                "章节名称：Enter 确认 · Esc 取消 · Ctrl+U 清空 · Backspace/Delete 删除"
+                vec![
+                    "Enter confirm",
+                    "Esc cancel",
+                    "Ctrl+U clear",
+                    "←/→ Home/End move cursor",
+                    "Backspace/Delete erase",
+                ]
+                .into_iter()
+                .map(String::from)
+                .collect()
+            };
+        }
+        if self.show_sections {
+            return if zh {
+                vec![
+                    "↑↓ 选择", "Enter 跳转", "←/→ 速度", "Alt+8/9 行数",
+                    "n 新增", "r 重命名", "d 删除", "Esc 关闭",
+                ]
             } else {
-                "Section name: Enter confirm · Esc cancel · Ctrl+U clear · Backspace/Delete erase"
-            })
-        } else if self.show_sections {
-            Some(if zh {
-                "章节：↑↓ 选择 · Enter 跳转 · ←/→ 速度 · Alt+8/9 行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭"
-            } else {
-                "Sections: ↑↓ select · Enter jump · ←/→ speed · Alt+8/9 rows · n add · r rename · d delete · Esc close"
-            })
-        } else if self.note_panel.is_some() {
-            Some(if zh {
-                "音符面板：输入代码 · Enter 写入当前格 · Esc 关闭 · Backspace/Delete 编辑"
-            } else {
-                "Note panel: type code · Enter write cell · Esc close · Backspace/Delete edit"
-            })
-        } else if self.pattern_search.is_some() {
-            Some(if zh {
-                "搜索：输入关键字 · ↑↓ 选择 · 超出时 ←→ 横向滚动 · Tab 试听当前选中结果 · Enter 跳转到选中通道和格子 · Esc 关闭搜索窗口"
-            } else {
-                "Search: type keyword · ↑↓ select · ←→ horizontal scroll when overflow · Tab auditions selected result · Enter jumps to channel/cell · Esc closes search window"
-            })
-        } else if self.show_export {
-            Some(if zh {
-                "导出：↑↓/jk 选择格式 · Enter 导出 · Esc 取消"
-            } else {
-                "Export: ↑↓/jk select format · Enter export · Esc cancel"
-            })
-        } else if self.close_prompt.is_some() {
-            Some(if zh {
-                "关闭项目：←/→ 或 h/l 选择 · Enter 确认 · Esc 取消"
-            } else {
-                "Close project: ←/→ or h/l select · Enter confirm · Esc cancel"
-            })
-        } else if self.show_shortcuts {
-            Some(if zh {
-                "当前窗口帮助：输入英文/关键字搜索 · ↑↓ 选择 · Enter 执行 · Esc/Ctrl+F12 关闭"
-            } else {
-                "Window help: type English/keyword · ↑↓ select · Enter execute · Esc/Ctrl+F12 close"
-            })
-        } else if self.show_help {
-            Some(if zh {
-                "帮助/教程：←/→ 翻页 · ↑↓ 滚动 · 1-9 跳页 · Home/End · F12/Esc 关闭"
-            } else {
-                "Help/tutorial: ←/→ page · ↑↓ scroll · 1-9 jump · Home/End · F12/Esc close"
-            })
-        } else {
-            None
-        };
-        let hint = modal_hint.unwrap_or(match self.focus {
-            Focus::Pattern => {
-                if zh {
-                    "编曲：1-7 简谱 · Enter 代码面板 · Tab 搜索 · Space 播放 · f 试听格 · g 试听行 · s 静音 · z/t 撤回/重做 · F12 帮助"
-                } else {
-                    "Pattern: 1-7 jianpu · Enter code panel · Tab search · Space play · f cell · g row · s mute · z/t undo/redo · F12 help"
-                }
+                vec![
+                    "↑↓ select", "Enter jump", "←/→ speed", "Alt+8/9 rows",
+                    "n add", "r rename", "d delete", "Esc close",
+                ]
             }
-            Focus::Control => {
-                if zh {
-                    "歌曲与乐器：↑↓/jk 选择 · ←→/hl 调整 · Ctrl+2 聚焦 · F12 帮助"
-                } else {
-                    "Song & Instrument: ↑↓/jk select · ←→/hl adjust · Ctrl+2 focus · F12 help"
-                }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.note_panel.is_some() {
+            return if zh {
+                vec![
+                    "Enter 写入当前格",
+                    "Esc 关闭",
+                    "←/→ 移动光标",
+                    "Home/End 行首/行尾",
+                    "输入 覆盖当前字符",
+                    "Backspace 删除左侧",
+                    "Delete 删除光标处",
+                    "Ctrl+U 清空",
+                    "↑↓ 自动切换当前字段提示",
+                ]
+            } else {
+                vec![
+                    "Enter write cell",
+                    "Esc close",
+                    "←/→ move cursor",
+                    "Home/End line start/end",
+                    "type overwrites current char",
+                    "Backspace delete left",
+                    "Delete delete at cursor",
+                    "Ctrl+U clear",
+                    "hints switch automatically with cursor field",
+                ]
             }
-            Focus::History => {
-                if zh {
-                    "历史记录：↑↓/jk 选择 · Ctrl+3 聚焦 · z/t 在编曲窗口撤回/重做 · F12 帮助"
-                } else {
-                    "History: ↑↓/jk select · Ctrl+3 focus · z/t undo/redo in Pattern · F12 help"
-                }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.pattern_search.is_some() {
+            return if zh {
+                vec![
+                    "输入关键字搜索",
+                    "↑↓ 选择结果",
+                    "Tab 试听选中结果",
+                    "Enter 跳转到选中格",
+                    "←→ 超出时横向滚动",
+                    "Esc 关闭",
+                ]
+            } else {
+                vec![
+                    "type keyword to search",
+                    "↑↓ select result",
+                    "Tab audition selected result",
+                    "Enter jump to selected cell",
+                    "←→ horizontal scroll when overflow",
+                    "Esc close",
+                ]
             }
-        });
-        vec![
-            Span::styled(if zh { "F12 帮助 · " } else { "F12 Help · " }, style),
-            Span::styled(hint, style),
-        ]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.show_export {
+            return if zh {
+                vec!["↑↓/j/k 选择格式", "Enter 导出", "Esc 取消"]
+            } else {
+                vec!["↑↓/j/k select format", "Enter export", "Esc cancel"]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.close_prompt.is_some() {
+            return if zh {
+                vec!["←/→ 或 h/l 选择", "Enter 确认", "Esc 取消"]
+            } else {
+                vec!["←/→ or h/l select", "Enter confirm", "Esc cancel"]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.show_shortcuts {
+            return if zh {
+                vec!["输入英文/关键字搜索", "↑↓ 选择", "Enter 执行", "Esc/Ctrl+F12 关闭"]
+            } else {
+                vec!["type English/keyword to search", "↑↓ select", "Enter execute", "Esc/Ctrl+F12 close"]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        if self.show_help {
+            return if zh {
+                vec!["←/→ 翻页", "↑↓ 滚动", "1-9 跳页", "Home/End 首尾", "F12/Esc 关闭"]
+            } else {
+                vec!["←/→ page", "↑↓ scroll", "1-9 jump", "Home/End first/last", "F12/Esc close"]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+        }
+        match self.focus {
+            Focus::Pattern => if zh {
+                vec![
+                    "Space 播放/停止",
+                    "Enter 代码面板",
+                    "Tab 搜索",
+                    "1-7 简谱",
+                    "f 试听格",
+                    "g 试听行",
+                    "s 静音",
+                    "z 撤回",
+                    "t 重做",
+                    "8/9 循环起点/终点",
+                    "q/e 上/下一章节",
+                    "[/] 删除/新增章节",
+                    "c/v 复制/粘贴",
+                    "x/o 删除/插入行",
+                    "=/- BPM 加减",
+                    "u/d 八度加减",
+                    "b 切换通道引擎",
+                    ",/. 章节速度",
+                ]
+            } else {
+                vec![
+                    "Space play/stop",
+                    "Enter code panel",
+                    "Tab search",
+                    "1-7 jianpu",
+                    "f cell",
+                    "g row",
+                    "s mute",
+                    "z undo",
+                    "t redo",
+                    "8/9 loop start/end",
+                    "q/e prev/next section",
+                    "[/] delete/add section",
+                    "c/v copy/paste",
+                    "x/o delete/insert row",
+                    "=/- BPM +/-",
+                    "u/d octave +/-",
+                    "b channel engine",
+                    ",/. section speed",
+                ]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect(),
+            Focus::Control => if zh {
+                vec![
+                    "↑↓ 或 j/k 选择",
+                    "←→ 或 h/l 调整",
+                    "Ctrl+1 聚焦编曲",
+                    "Ctrl+3 聚焦历史",
+                ]
+            } else {
+                vec![
+                    "↑↓ or j/k select",
+                    "←→ or h/l adjust",
+                    "Ctrl+1 focus Pattern",
+                    "Ctrl+3 focus History",
+                ]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect(),
+            Focus::History => if zh {
+                vec![
+                    "↑↓ 或 j/k 选择",
+                    "Ctrl+1 聚焦编曲",
+                    "Ctrl+2 聚焦歌曲与乐器",
+                    "z/t 编曲窗口撤回/重做",
+                ]
+            } else {
+                vec![
+                    "↑↓ or j/k select",
+                    "Ctrl+1 focus Pattern",
+                    "Ctrl+2 focus Song & Instrument",
+                    "z/t undo/redo in Pattern",
+                ]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        }
     }
-
-
-
-
-
-
-
-
-
-
-
-
 
     fn draw_tutorial(&mut self, frame: &mut Frame, area: Rect) {
         let theme = self.theme;
@@ -6665,38 +7111,6 @@ fn save_layout_config(layout: &LayoutConfig) -> bool {
         .unwrap_or(false)
 }
 
-fn rect_from_fraction(body: Rect, f: [f32; 4]) -> Rect {
-    if body.width == 0 || body.height == 0 {
-        return Rect::default();
-    }
-    let x = (f[0].clamp(0.0, 1.0) * body.width as f32).round() as u16;
-    let y = (f[1].clamp(0.0, 1.0) * body.height as f32).round() as u16;
-    let w = (f[2].clamp(0.0, 1.0) * body.width as f32).round() as u16;
-    let h = (f[3].clamp(0.0, 1.0) * body.height as f32).round() as u16;
-    let w = w.min(body.width.saturating_sub(x));
-    let h = h.min(body.height.saturating_sub(y));
-    Rect::new(body.x + x, body.y + y, w, h)
-}
-
-fn fraction_from_rect(body: Rect, rect: Rect) -> [f32; 4] {
-    let bw = body.width.max(1) as f32;
-    let bh = body.height.max(1) as f32;
-    [
-        (rect.x.saturating_sub(body.x) as f32 / bw).clamp(0.0, 1.0),
-        (rect.y.saturating_sub(body.y) as f32 / bh).clamp(0.0, 1.0),
-        (rect.width as f32 / bw).clamp(0.0, 1.0),
-        (rect.height as f32 / bh).clamp(0.0, 1.0),
-    ]
-}
-
-fn load_layout_for_rects(rects: &[Rect; 6], body: Rect) -> LayoutConfig {
-    let mut out = [[0.0f32; 4]; 6];
-    for i in 0..6 {
-        out[i] = fraction_from_rect(body, rects[i]);
-    }
-    LayoutConfig { rects: out }
-}
-
 fn truncate_display(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
@@ -6780,6 +7194,79 @@ fn wrap_tutorial_lines(page_lines: &str, width: usize) -> Vec<String> {
     out
 }
 
+fn pack_footer_hint_lines(items: &[String], width: usize) -> [String; 2] {
+    let width = width.max(1);
+    let sep = " · ";
+    let sep_w = text_display_width(sep);
+    let mut lines: [String; 2] = [String::new(), String::new()];
+    let mut line_idx = 0usize;
+    let mut cur_w = 0usize;
+    for item in items {
+        let iw = text_display_width(item);
+        loop {
+            if line_idx >= 2 {
+                return lines;
+            }
+            let need = if lines[line_idx].is_empty() {
+                iw
+            } else {
+                sep_w + iw
+            };
+            if cur_w + need <= width {
+                if !lines[line_idx].is_empty() {
+                    lines[line_idx].push_str(sep);
+                }
+                lines[line_idx].push_str(item);
+                cur_w += need;
+                break;
+            }
+            line_idx += 1;
+            cur_w = 0;
+        }
+    }
+    lines
+}
+
+fn clip_spans_to_width(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
+    if width == 0 {
+        return Vec::new();
+    }
+    let total: usize = spans
+        .iter()
+        .map(|s| text_display_width(&s.content))
+        .sum();
+    let truncated = total > width;
+    let limit = if truncated { width.saturating_sub(1) } else { width };
+    let mut out: Vec<Span<'static>> = Vec::new();
+    let mut used = 0usize;
+    let mut last_style = None;
+    for span in spans {
+        last_style = Some(span.style);
+        if used >= limit {
+            break;
+        }
+        let mut text = String::new();
+        for ch in span.content.chars() {
+            let w = char_cell_width(ch);
+            if used + w > limit {
+                break;
+            }
+            text.push(ch);
+            used += w;
+        }
+        if !text.is_empty() {
+            out.push(Span::styled(text, span.style));
+        }
+    }
+    if truncated && width > 0 {
+        if let Some(style) = last_style {
+            out.push(Span::styled("…", style));
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
 fn wrap_styled_spans(spans: Vec<Span<'static>>, width: usize) -> Vec<Line<'static>> {
     let width = width.max(1);
     let mut lines: Vec<Line<'static>> = Vec::new();
@@ -7499,17 +7986,63 @@ mod tests {
         assert_eq!(app.active_modal(), 8);
         app.handle_key(key(KeyCode::Esc));
         assert!(!app.show_shortcuts);
-        // Ctrl+0 layout edit and cancel
+        // Ctrl+0 layout edit: arrows resize focused window, Alt+arrows swap,
+        // old panel selection/move/width/height keys are removed.
+        app.last_body_rect = Rect::new(0, 2, 120, 40);
+        app.panel_rects = [
+            Rect::new(0, 2, 78, 8),
+            Rect::new(0, 10, 78, 32),
+            Rect::new(78, 2, 42, 8),
+            Rect::new(78, 10, 42, 14),
+            Rect::new(78, 24, 42, 10),
+            Rect::new(78, 34, 42, 8),
+        ];
         app.handle_key(ctrl('0'));
         assert!(app.layout_edit);
-        app.handle_key(key(KeyCode::Char('2')));
-        assert_eq!(app.layout_selected, 1);
-        let before = app.layout_config.as_ref().unwrap().rects[1];
-        app.handle_key(key(KeyCode::Char('l')));
-        let after = app.layout_config.as_ref().unwrap().rects[1];
-        assert!(after[0] > before[0] || after[0] >= 1.0 || after[2] <= before[2]);
+        assert_eq!(app.focused_layout_panel(), 1);
+        let rects_of = |app: &App| {
+            let mut r = [Rect::default(); 6];
+            app.layout_config.as_ref().unwrap().root.layout(app.last_body_rect, &mut r);
+            r
+        };
+        let before = rects_of(&app);
+        app.handle_key(key(KeyCode::Right));
+        let after_right = rects_of(&app);
+        assert!(after_right[1].width > before[1].width);
+        assert!(after_right[4].width < before[4].width);
+        app.handle_key(key(KeyCode::Left));
+        app.handle_key(key(KeyCode::Down));
+        let after_down = rects_of(&app);
+        assert!(after_down[1].height > before[1].height);
+        assert!(after_down[0].height < before[0].height);
+        app.handle_key(key(KeyCode::Up));
+        // Old shortcuts are removed: numbers/hjkl/-=/[ ] do nothing.
+        let snapshot = rects_of(&app);
+        for code in [
+            KeyCode::Char('2'),
+            KeyCode::Char('h'),
+            KeyCode::Char('l'),
+            KeyCode::Char('-'),
+            KeyCode::Char('='),
+            KeyCode::Char('['),
+            KeyCode::Char(']'),
+        ] {
+            app.handle_key(key(code));
+        }
+        assert_eq!(rects_of(&app), snapshot);
+        assert_eq!(app.focus, Focus::Pattern);
+        // Alt+Up swaps Pattern with its vertical neighbor Scope.
+        app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::ALT));
+        let swapped = rects_of(&app);
+        assert_eq!(swapped[1], before[0]);
+        assert_eq!(swapped[0], before[1]);
+        // Ctrl+2 switches focused window inside layout edit.
+        app.handle_key(ctrl('2'));
+        assert_eq!(app.focus, Focus::Control);
+        assert_eq!(app.focused_layout_panel(), 4);
         app.handle_key(key(KeyCode::Esc));
         assert!(!app.layout_edit);
+        assert_eq!(app.focus, Focus::Control);
     }
 
     #[test]
@@ -7529,7 +8062,7 @@ mod tests {
 
         app.theme_id = 3;
         app.theme = Theme::preset(3);
-        app.layout_config = Some(LayoutConfig { rects: [[0.0; 4]; 6] });
+        app.layout_config = Some(LayoutConfig { root: LayoutNode::Leaf(0) });
         app.handle_key(fkey(5));
         assert_eq!(app.theme_id, 0);
         assert!(app.layout_config.is_none());
@@ -7802,25 +8335,91 @@ mod tests {
     }
 
     #[test]
-    fn footer_help_contextual_and_new_prefix() {
+    fn footer_fixed_three_lines_contextual_hints_not_truncated() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
-        let text = |app: &App| -> String {
-            app.footer_hint_spans().iter().map(|s| s.content.to_string()).collect()
-        };
+        app.message = "测试行为信息".into();
+        app.message_is_error = false;
         app.focus = Focus::Pattern;
-        let p = text(&app);
-        assert!(p.starts_with("F12 帮助"), "{p}");
-        assert!(p.contains("1-7 简谱"));
-        assert!(!p.contains("F1 帮助"));
+        for width in [80usize, 150] {
+            let lines = app.footer_lines(width);
+            assert_eq!(lines.len(), 3, "footer must always be exactly 3 lines");
+            let texts: Vec<String> = lines
+                .iter()
+                .map(|l| l.spans.iter().map(|s| s.content.to_string()).collect())
+                .collect();
+            assert!(texts[0].starts_with("测试行为信息"), "{}", texts[0]);
+            assert!(texts[0].ends_with("F12 帮助"), "{}", texts[0]);
+            assert_eq!(text_display_width(&texts[0]), width);
+            for t in &texts[1..] {
+                assert!(text_display_width(t) <= width, "hint too wide: {t}");
+            }
+            let packed: String = format!("{}{}{}", texts[1], texts[2], "");
+            assert!(packed.contains("1-7 简谱"));
+            assert!(!packed.contains("F1 帮助"));
+            // Every displayed piece is a whole hint item, never split mid-item.
+            let items = app.footer_hint_items();
+            for t in &texts[1..] {
+                if t.is_empty() {
+                    continue;
+                }
+                for piece in t.split(" · ") {
+                    assert!(items.iter().any(|i| i == piece), "split hint piece: {piece}");
+                }
+            }
+        }
         app.focus = Focus::Control;
-        let c = text(&app);
-        assert!(c.contains("歌曲与乐器"));
+        let items = app.footer_hint_items().join(" · ");
+        assert!(items.contains("↑↓ 或 j/k 选择"));
         app.focus = Focus::History;
-        let h = text(&app);
-        assert!(h.contains("历史记录"));
+        let items = app.footer_hint_items().join(" · ");
+        assert!(items.contains("Ctrl+2 聚焦歌曲与乐器"));
         app.layout_edit = true;
-        let l = text(&app);
-        assert!(l.contains("布局调整"));
+        let layout_items = app.footer_hint_items().join(" · ");
+        assert!(layout_items.contains("减少/增加宽度"));
+        assert!(layout_items.contains("与周围窗口对调"));
+        assert!(layout_items.contains("切换焦点窗口"));
+        assert!(!layout_items.contains("1-6"));
+        assert!(!layout_items.contains("h/j/k/l"));
+    }
+
+    #[test]
+    fn header_fixed_two_lines_info_and_toggle_tags_with_shortcuts() {
+        let app = App::new(Song::new(), true, Lang::Zh);
+        for width in [80usize, 150] {
+            let lines = app.header_lines(width);
+            assert_eq!(lines.len(), 2, "header must always be exactly 2 lines");
+            let texts: Vec<String> = lines
+                .iter()
+                .map(|l| l.spans.iter().map(|s| s.content.to_string()).collect())
+                .collect();
+            for t in &texts {
+                assert!(text_display_width(t) <= width, "header too wide: {t}");
+            }
+            assert!(texts[0].contains("BPM"));
+            assert!(!texts[0].contains("[F8]"));
+            assert!(!texts[0].contains("[F11]"));
+            assert!(texts[1].contains("Space"));
+            assert!(texts[1].contains("[F8]"));
+            assert!(texts[1].contains("[F9]"));
+            assert!(texts[1].contains("[F11]"));
+        }
+    }
+
+    #[test]
+    fn pack_footer_items_never_splits_and_respects_width() {
+        let items: Vec<String> = (0..8)
+            .map(|i| format!("Key{i}=提示{i}"))
+            .collect();
+        let lines = pack_footer_hint_lines(&items, 18);
+        for line in &lines {
+            assert!(text_display_width(line) <= 18, "line too wide: {line}");
+            if line.is_empty() {
+                continue;
+            }
+            for piece in line.split(" · ") {
+                assert!(items.iter().any(|i| i == piece));
+            }
+        }
     }
 
     #[test]

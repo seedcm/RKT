@@ -49,7 +49,7 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+1 / Ctrl+2 / Ctrl+3 — 聚焦编曲 / 歌曲与乐器 / 历史记录
   Ctrl+8 — 最大化 / 恢复当前焦点窗口
   Ctrl+9 — 循环切换主题（保存到配置，下次启动自动读取）
-  Ctrl+0 — 手动布局模式（调整窗口位置与大小，再按保存，下次启动自动读取）；若终端拦截 Ctrl+0（如 foot），使用 Alt+0 或 Ctrl+Shift+0 等价键
+  Ctrl+0 — 布局调整模式：方向键调整焦点窗口大小（←/→ 宽度，↑/↓ 高度），Alt+方向键与周围窗口对调；Ctrl+1/2/3 切换焦点窗口；再按保存；若终端拦截 Ctrl+0（如 foot），使用 Alt+0 或 Ctrl+Shift+0 等价键
   h / ←、l / → — 左/右移动一格或通道；其他窗口可调设置时降低/提高值
   k / ↑、j / ↓ — 上/下移动一格；其他窗口选择上一项/下一项
 
@@ -153,11 +153,13 @@ const ZH: &[(&str, &str)] = &[
 
 最大化与自定义布局：
   · Ctrl+8 最大化当前焦点窗口（隐藏其他窗口），再按恢复。
-  · Ctrl+0 进入布局调整模式：
-    1-6 选择窗口（1 示波器、2 编曲、3 简谱、4 硬件、5 歌曲与乐器、6 历史记录）
-    ←→↑↓ 或 h/k/j/l 移动位置（k 上、j 下）； - / = 调整宽度； [ / ] 调整高度
-    Ctrl+0 结束并保存到 ~/.config/rkt/layout.json（下次启动自动加载）
-    Esc 取消本次调整并恢复进入前的布局。"#,
+  · Ctrl+0 进入布局调整模式（当前焦点窗口为调整目标；Ctrl+1/2/3 可切换编曲 / 歌曲与乐器 / 历史焦点窗口）：
+    ← 减少宽度 · → 增加宽度 · ↑ 减少高度 · ↓ 增加高度
+    Alt+←/→/↑/↓ 与周围相邻窗口对调
+    窗口变化后内部显示内容实时重排；平铺布局中受影响的相邻窗口自动随之变化
+    Ctrl+0 / Alt+0 / Ctrl+Shift+0 结束并保存到 ~/.config/rkt/layout.json（下次启动自动加载）
+    Esc 取消本次调整并恢复进入前的布局。
+    旧布局快捷键（1-6 选择窗口、hjkl 移动、-/+宽度、[/]高度等）已移除。"#,
     ),
     (
         "示波器、主题与配置",
@@ -367,7 +369,7 @@ First steps:
   Ctrl+1 / Ctrl+2 / Ctrl+3 — focus Pattern / Song & Instrument / History
   Ctrl+8 — maximize / restore focused window
   Ctrl+9 — cycle theme (saved; loaded on next start)
-  Ctrl+0 — manual layout mode (move/resize windows; press again to save; loaded next start); if terminal captures Ctrl+0 (e.g. foot), use Alt+0 or Ctrl+Shift+0 fallback
+  Ctrl+0 — layout mode: arrows resize focused window (←/→ width, ↑/↓ height), Alt+arrows swap with neighbor; Ctrl+1/2/3 switch focused window; press Ctrl+0 again to save; fallback Alt+0/Ctrl+Shift+0 if terminal captures it
   h / ←, l / → — move left/right one cell or channel; adjust value down/up on other windows' settings
   k / ↑, j / ↓ — move up/down one row; select previous/next setting in other windows
 
@@ -471,11 +473,13 @@ History & clipboard:
 
 Maximize & custom layout:
   · Ctrl+8 maximizes focused window (others hidden), press again to restore.
-  · Ctrl+0 enters layout edit mode:
-    1-6 select window (1 Scope, 2 Pattern, 3 Jianpu, 4 Hardware, 5 Song/Instrument, 6 History)
-    ←→↑↓ or h/k/j/l move (k up, j down); - / = width; [ / ] height
-    Ctrl+0 finishes and saves to ~/.config/rkt/layout.json (auto-loaded next start)
-    Esc cancels this edit and restores the layout from before entering."#,
+  · Ctrl+0 enters layout edit mode (the focused window is resized; Ctrl+1/2/3 switch focus between Pattern / Song & Instrument / History):
+    ← decrease width · → increase width · ↑ decrease height · ↓ increase height
+    Alt+←/→/↑/↓ swap with adjacent surrounding window
+    Window content reflows as size changes; affected neighboring windows adjust in the tiled layout
+    Ctrl+0 / Alt+0 / Ctrl+Shift+0 finish and save to ~/.config/rkt/layout.json (auto-loaded next start)
+    Esc cancels this edit and restores the layout from before entering.
+    Old layout shortcuts (1-6 select, hjkl move, -/= width, [/] height, etc.) are removed."#,
     ),
     (
         "Scopes, Themes & Config",
