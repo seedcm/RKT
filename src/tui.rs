@@ -1568,7 +1568,7 @@ impl App {
         }
     }
 
-    fn close_project(&mut self) {
+    fn reset_to_blank_project(&mut self) {
         self.audio.stop();
         let mut song = Song::new();
         song.title = "Untitled".into();
@@ -1582,6 +1582,15 @@ impl App {
         self.reset_view_after_load();
         self.audio.update_song(&self.song);
         self.refresh_shared();
+    }
+
+    fn new_project(&mut self) {
+        self.reset_to_blank_project();
+        self.set_msg_bi("New blank project created".into(), "已新建空白工程".into());
+    }
+
+    fn close_project(&mut self) {
+        self.reset_to_blank_project();
         self.set_msg_bi("Project closed".into(), "已关闭项目".into());
     }
 
@@ -2374,6 +2383,10 @@ impl App {
                 KeyCode::Char('c') | KeyCode::Char('C') => return false,
                 KeyCode::Char('o') | KeyCode::Char('O') => {
                     self.open_prompt(PromptKind::Open);
+                    return true;
+                }
+                KeyCode::Char('e') | KeyCode::Char('E') => {
+                    self.new_project();
                     return true;
                 }
                 KeyCode::Char('w') | KeyCode::Char('W') => {
@@ -4972,6 +4985,40 @@ mod tests {
             assert!(app.show_shortcuts);
             assert_eq!(app.shortcuts_group, Some(group));
         }
+    }
+
+    #[test]
+    fn ctrl_e_creates_new_blank_project_and_resets_state() {
+        let mut app = App::new(Song::demo(), true, Lang::Zh);
+        app.cursor_row = 5;
+        app.cursor_ch = 2;
+        app.order_slot = 1;
+        app.current_path = Some(PathBuf::from("/tmp/old.json"));
+        app.file_size = 1234;
+        app.focus = Focus::History;
+        app.enter_note(60);
+        assert_ne!(app.song.title, "Untitled");
+        assert!(app.history.len() > 1);
+        let k = KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL);
+        app.handle_key(k);
+        assert_eq!(app.song.title, "Untitled");
+        assert_eq!(app.song.order, vec![0]);
+        assert_eq!(app.song.patterns.len(), 1);
+        assert!(app
+            .song
+            .patterns[0]
+            .rows
+            .iter()
+            .all(|r| r.iter().all(|c| c.note == CellNote::Empty)));
+        assert_eq!(app.current_path, None);
+        assert_eq!(app.file_size, 0);
+        assert!(!app.dirty);
+        assert_eq!(app.history.len(), 1);
+        assert_eq!(app.history_pos, 0);
+        assert_eq!(app.cursor_row, 0);
+        assert_eq!(app.cursor_ch, 0);
+        assert_eq!(app.order_slot, 0);
+        assert_eq!(app.focus, Focus::Pattern);
     }
 
     #[test]

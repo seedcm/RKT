@@ -53,6 +53,7 @@ const ZH: &[(&str, &str)] = &[
 
 文件与工程：
   Ctrl+O — 打开 / 导入文件（JSON / MOD / XM / IT / WAV / MP3 / VGM）
+  Ctrl+E — 新建空白工程（停止播放、清空工程并重置历史）
   Ctrl+W — 关闭当前项目（回到新建空白工程）
   Ctrl+S — 保存当前 JSON 工程（未保存或非 JSON 来源时弹出另存为）
   Alt+S — 另存为
@@ -295,6 +296,7 @@ Pattern 与 Order：
         "文件操作与导入",
         r#"文件操作快捷键：
   Ctrl+O — 打开 / 导入文件（JSON / MOD / XM / IT / WAV / MP3 / VGM）
+  Ctrl+E — 新建空白工程（停止播放、清空工程并重置历史）
   Ctrl+W — 关闭当前项目（回到新建空白工程）
   Ctrl+S — 保存当前 JSON 工程（未保存或非 JSON 来源时弹出另存为）
   Alt+S — 另存为（保存到新路径并切换当前文件，原文件保留）
@@ -429,6 +431,7 @@ First run:
 
 File & project:
   Ctrl+O — open / import file (JSON / MOD / XM / IT / WAV / MP3 / VGM)
+  Ctrl+E — new blank project (stop playback, clear project and reset history)
   Ctrl+W — close current project (back to a new empty project)
   Ctrl+S — save current JSON project (prompts Save As if unsaved/non-JSON)
   Alt+S — save as
@@ -675,6 +678,7 @@ Audio & troubleshooting:
         "File Operations & Import",
         r#"File operation shortcuts:
   Ctrl+O — open / import file (JSON / MOD / XM / IT / WAV / MP3 / VGM)
+  Ctrl+E — new blank project (stop playback, clear project and reset history)
   Ctrl+W — close current project (back to a new empty project)
   Ctrl+S — save current JSON project (prompts Save As if unsaved/non-JSON)
   Alt+S — save as (new path, switch to it, original kept)

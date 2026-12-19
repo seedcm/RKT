@@ -27,6 +27,7 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "文件与工程",
                 rows: vec![
                     ("Ctrl+O", "打开 / 导入支持格式（JSON/MOD/XM/IT/WAV/MP3/VGM）"),
+                    ("Ctrl+E", "新建空白工程（停止播放、清空工程并重置历史）"),
                     ("Ctrl+W", "关闭项目（回到新建空白工程）"),
                     ("Ctrl+S", "保存当前 JSON 工程（必要时弹出另存为）"),
                     ("Alt+S", "另存为（原文件保留，切换到新文件）"),
@@ -149,6 +150,7 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "File & Project",
                 rows: vec![
                     ("Ctrl+O", "open / import (JSON/MOD/XM/IT/WAV/MP3/VGM)"),
+                    ("Ctrl+E", "new blank project (stop playback, clear project and reset history)"),
                     ("Ctrl+W", "close project (back to new empty project)"),
                     ("Ctrl+S", "save current JSON project (prompts Save As if needed)"),
                     ("Alt+S", "save as (keep original, switch to new file)"),
