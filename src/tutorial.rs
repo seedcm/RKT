@@ -102,7 +102,7 @@ const ZH: &[(&str, &str)] = &[
   · 速度优先级：行速度 > 章节速度 > 全局 Speed；顶部 SPD 在覆盖时高亮并显示 (行)/(章节)
   · 引擎优先级：单通道引擎 > 全局引擎 > 音符所在乐器的合成引擎
   · 顶栏显示“引擎 …”“通道引擎 CHx”“关闭通道 CHx”并以高亮色区分状态；通道硬件与编码面板显示实际生效的引擎与寄存器编码。
-  · 底栏仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助]；Alt+7 打开当前模块帮助小窗，Ctrl+T 打开完整分类总览。
+  · 底栏以 F1 帮助开头，仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示；F1 打开/关闭内嵌帮助教程面板，Ctrl+T 打开完整快捷键分类面板（均内嵌主界面）。
 
 历史记录面板（歌曲与乐器下方）：
   · 在历史面板按音符键（键盘或简谱）会自动切回编曲面板并输入音符；
@@ -133,10 +133,12 @@ const ZH: &[(&str, &str)] = &[
   · “歌曲与乐器”下方是“历史记录”面板：按项列出所有编辑操作（不设 100 步上限，按内存增长），
     Tab 切到该窗口，↑↓/PgUp/PgDn/Home/End 选择，Enter 回溯到选中步骤；当前步骤之后的
     已执行记录保留并灰色显示，可再次选择回溯。
-  · 底栏只显示当前激活窗口模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助]；
-    不再常驻显示全局快捷键或其他模块标签；按 Alt+7 打开当前模块快捷键帮助小窗，
-    Ctrl+T 打开全部分类总览；Alt+1…6 可直接打开对应分组小窗；小窗内 Alt+1…7 切换、Esc/Ctrl+T 关闭。
-  · 顶栏与上下文帮助底栏会按窗口宽度自动换行；底栏仅显示当前激活模块帮助提示与 Alt+7 帮助入口。
+  · 底栏以 F1 帮助开头，只显示当前激活窗口模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示；
+    不再常驻显示全局快捷键或其他模块标签；F1 打开内嵌帮助教程面板，
+    Ctrl+T 打开内嵌快捷键分类总览；Alt+1…6 可直接打开对应分组内嵌面板；面板内 Alt+1…6 切换、Esc/Ctrl+T 关闭。
+  · 所有弹窗（帮助/教程、快捷键总览、章节管理、章节输入、文件路径输入）均内嵌主界面 Pattern 面板区域，
+    不再单独弹出或遮挡其他面板。
+  · 顶栏与上下文帮助底栏会按窗口宽度自动换行；底栏以 F1 帮助开头并仅显示当前激活模块/面板帮助提示。
   · 功能开启/非默认状态时对应标签高亮显示：播放、循环开、非全部示波器模式、简谱输入、
     切换后的语言、全屏等使用选中高亮色；关闭/默认状态保持普通次要颜色。
   · 主界面 Pattern 通道标题（CH1…CH8）在对应列存在未保存修改时使用黄色高亮（含音符/乐器/效果修改、通道引擎、全局引擎或通道关闭修改）；顶栏“已修改”提示同步以黄色高亮列出被修改的通道（如 `已修改 CH1,CH3 *`），保存/加载/关闭或撤回后恢复。
@@ -157,7 +159,7 @@ const ZH: &[(&str, &str)] = &[
     无信号或停止后立即变为次要暗色（○）；短促鼓点只让标题高亮闪烁。
   · 示波器波形本身始终保持恒定强调色与稳定绘制，不随信号闪烁。
   · 波纹颜色统一使用主题强调色，不再随振幅变化。
-  · 底栏仅显示当前激活模块帮助提示与 [Alt+7 帮助] 入口；Alt+7 打开当前模块帮助小窗，Alt+1…6 打开其他分组，Ctrl+T 打开完整分类弹窗，Esc 关闭。"#,
+  · 底栏以 F1 帮助开头，仅显示当前激活模块帮助提示；F1 打开/关闭内嵌教程帮助面板，Alt+1…6 打开其他分组内嵌面板，Ctrl+T 打开完整快捷键面板，Esc 关闭。"#,
     ),
     (
         "编曲基础",
@@ -357,7 +359,7 @@ Pattern 与 Order：
   · 所有章节/清除/参数修改后可按 Ctrl+S 保存，Ctrl+O 导入工程恢复。"#,
     ),
     (
-        "撤回、重做、历史记录与快捷键分类弹窗",
+        "撤回、重做、历史记录与快捷键分类面板",
         r#"撤回 / 重做 / 历史记录（Undo / Redo / History）：
   · Ctrl+Z：撤回上一步；Ctrl+Y：重做下一步（与历史记录当前位置同步）。
   · 可撤回的操作包括：音符输入、OFF、清除单元格、一键清除 Pattern、效果循环、
@@ -371,11 +373,11 @@ Pattern 与 Order：
   · ● 表示当前步骤，○ 表示灰色后续步骤，▸ 表示当前选中项；撤回/回溯会恢复歌曲内容与“已修改”状态，
     并立即同步到播放线程；采样数据不会重复占用内存；打开/关闭项目会重置历史。
 快捷键分类总览：
-  · 底栏仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助] 入口；
-    Alt+7 打开当前模块快捷键帮助小窗，Alt+1…6 打开其他分组，Esc/Ctrl+T 关闭；Ctrl+T 为全部分类总览。
-  · 按 Ctrl+T 打开完整分类弹窗；弹窗内按类别列出全部快捷键及说明。
-  · 弹窗内 ↑↓ / PgUp / PgDn 滚动，Home/End 首尾，Esc 关闭；再按 Ctrl+T 也可关闭。
-  · 快捷键弹窗与教程、章节面板、文件对话框互斥，打开时会自动关闭教程/章节面板。
+  · 底栏以 F1 帮助开头，仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示；
+    F1 打开/关闭内嵌帮助教程面板；Alt+1…6 打开其他分组内嵌面板，Esc/Ctrl+T 关闭；Ctrl+T 为完整快捷键面板。
+  · 按 Ctrl+T 打开完整快捷键内嵌面板；面板内按类别列出全部快捷键及说明。
+  · 面板内 ↑↓ / PgUp / PgDn 滚动，Home/End 首尾，Esc 关闭；再按 Ctrl+T 也可关闭。
+  · 快捷键/教程/章节/文件路径界面互斥并全部内嵌于主界面，不再弹出独立浮窗。
   · 示波器波纹固定使用主题强调色，已取消按振幅变化的彩色渐变。
   · 按键发声开关（Alt+P，默认开启）与语言偏好保存在 ~/.config/rkt/config.json。"#,
     ),
@@ -483,7 +485,7 @@ Song & Instrument panel:
     shows (ROW)/(SECTION) while overridden
   · Engine precedence: per-channel engine > global engine > cell instrument's synth engine
   · Header shows "ENGINE …", "CH ENG CHx", "MUTED CHx" highlighted by state; Channel HW & Codes shows effective engine & registers.
-  · Footer only shows the active module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help]; Alt+7 opens the current module help popup, Ctrl+T opens the full reference.
+  · Footer starts with F1 Help and only shows the active module's help hint (Pattern / Song & Instrument / History); F1 toggles the integrated tutorial/help panel; Ctrl+T opens the integrated full shortcut panel.
 
 History panel (below Song & Instrument):
   · Note keys (keyboard or jianpu) switch focus to Pattern and insert notes;
@@ -512,10 +514,12 @@ History panel (below Song & Instrument):
     title shows visible rows and 1=C; # sharp, ' high octave, , low octave, 0 OFF/rest, · empty; updates live.
   · Below Song & Instrument is History: lists every edit operation (no 100-step cap, grows with memory);
     Tab focuses it; ↑↓/PgUp/PgDn/Home/End select; Enter rolls back; executed records after current step stay grayed and selectable.
-  · Footer only shows the currently active window module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help];
-    global shortcuts and other module tags are no longer shown in the footer; Alt+7 opens the active module's shortcut help popup,
-    Ctrl+T opens the full categorized overview; Alt+1…6 open their group popups; inside a popup Alt+1…7 switches, Esc/Ctrl+T closes.
-  · Top info and the contextual help footer wrap as the window resizes; the footer only shows the active module's help hint.
+  · Footer starts with F1 Help and only shows the currently active module's help hint (Pattern / Song & Instrument / History);
+    global shortcuts and other module tags are no longer shown; F1 toggles the integrated help/tutorial panel;
+    Ctrl+T opens the integrated full categorized shortcut panel; Alt+1…6 open their group panels; inside a panel Alt+1…6 switches, Esc/Ctrl+T closes.
+  · All dialogs (help/tutorial, shortcuts, section manager, section name, file path) are embedded in the main Pattern panel area,
+    never opening as separate floating windows or covering other panels.
+  · Top info and the contextual help footer wrap as the window resizes; the footer starts with F1 Help and only shows the active module/panel help hint.
   · Labels highlight when a feature is on/non-default: playing, loop on, non-All scope mode,
     jianpu input, changed language, fullscreen, etc.; off/default labels stay muted.
   · Main Pattern channel titles (CH1…CH8) turn yellow when that column has unsaved changes (cells, channel/global engine or channel mute); the header modified hint highlights in yellow and lists the channels (e.g. `modified CH1,CH3 *`), clearing after save/load/close or undo.
@@ -538,7 +542,7 @@ Oscilloscope:
     and dim (muted + ○) immediately when silent or stopped; drum hits blink the title only.
   · The waveform itself stays constant accent colour and is drawn steadily without blinking.
   · Waveform colour is a single accent colour; it no longer changes with amplitude.
-  · Footer only shows the active module help hint and [Alt+7 Help]; Alt+7 opens the current module help popup, Alt+1…6 open other groups, Ctrl+T opens the full reference, Esc closes."#,
+  · Footer starts with F1 Help and only shows the active module help hint; F1 toggles the integrated tutorial/help panel, Alt+1…6 open other inline group panels, Ctrl+T opens the full shortcut panel, Esc closes."#,
     ),
     (
         "Tracker Basics",
@@ -756,11 +760,11 @@ One-key clear:
   · Undo/rollback restores song content and modified state, syncing live to playback; sample
     waveforms are not duplicated in memory; open/close resets history.
 Categorized shortcut reference:
-  · Footer only shows the active module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help];
-    Alt+7 opens the active module shortcut help popup, Alt+1…6 open other groups, Esc/Ctrl+T closes; Ctrl+T = full overview.
-  · Press Ctrl+T to open the full categorized shortcut popup; Esc closes it.
-  · In the popup: ↑↓ / PgUp / PgDn scroll, Home/End jump, Esc or Ctrl+T closes.
-  · The shortcut popup closes tutorial/section panels when opened.
+  · Footer starts with F1 Help and only shows the active module's help hint (Pattern / Song & Instrument / History);
+    F1 toggles the integrated help/tutorial panel; Alt+1…6 open other inline group panels, Esc/Ctrl+T closes; Ctrl+T = full overview.
+  · Press Ctrl+T to toggle the integrated full categorized shortcut panel; Esc closes it.
+  · In the panel: ↑↓ / PgUp / PgDn scroll, Home/End jump, Esc or Ctrl+T closes.
+  · Shortcut/tutorial/section/path panels are mutually exclusive and embedded in the main interface, never separate floating windows.
   · Oscilloscope waveforms use a single accent colour; amplitude colour gradients were removed.
   · Key audition (Alt+P, on by default) and language preference are saved in ~/.config/rkt/config.json."#,
     ),

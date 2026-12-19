@@ -20,7 +20,7 @@ use ratatui::style::{Color, Modifier};
 use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::canvas::{Canvas, Line as CanvasLine};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use ratatui::Frame;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -798,15 +798,6 @@ impl App {
     fn draw_sections(&mut self, frame: &mut Frame, area: Rect) {
         let theme = self.theme;
         let count = self.song.sections.len();
-        let w = area.width.saturating_sub(4).max(32).min(96);
-        let h = (count as u16 + 7).min(area.height.saturating_sub(2).max(4)).max(6);
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, popup);
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(theme.border_style())
@@ -814,8 +805,8 @@ impl App {
                 format!(" {} · {} ", self.tr("SECTIONS", "编曲章节"), count),
                 theme.title_style(),
             ));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 {
             return;
         }
@@ -887,6 +878,7 @@ impl App {
         );
     }
 
+
     fn draw_section_prompt(&self, frame: &mut Frame, area: Rect) {
         let Some(prompt) = &self.section_prompt else { return; };
         let theme = self.theme;
@@ -901,21 +893,12 @@ impl App {
                 SectionPromptKind::Rename => ("Rename Section", "Enter the new section name."),
             }
         };
-        let w = area.width.saturating_sub(4).max(34).min(84);
-        let h = 7u16.min(area.height.saturating_sub(2).max(3));
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, popup);
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(theme.border_style())
             .title(Span::styled(format!(" {} ", title), theme.title_style()));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 {
             return;
         }
@@ -931,7 +914,10 @@ impl App {
                 Span::styled("▌", theme.selected_bold_style()),
             ]),
             Line::from(Span::styled(
-                self.tr("Enter confirm · Esc cancel", "Enter 确认 · Esc 取消"),
+                self.tr(
+                    "Enter confirm · Esc cancel · Ctrl+U clear · Backspace/Delete erase",
+                    "Enter 确认 · Esc 取消 · Ctrl+U 清空 · Backspace/Delete 删除",
+                ),
                 theme.muted_style(),
             )),
         ];
@@ -940,6 +926,7 @@ impl App {
         }
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
     }
+
 
 
     fn open_shortcuts(&mut self) {
@@ -964,18 +951,6 @@ impl App {
         self.show_sections = false;
     }
 
-    fn context_help_group(&self) -> usize {
-        match self.focus {
-            Focus::Pattern => 2,
-            Focus::Control => 3,
-            Focus::History => 6,
-        }
-    }
-
-    fn open_context_help(&mut self) {
-        self.open_shortcut_group(self.context_help_group());
-    }
-
     fn handle_shortcuts_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -983,12 +958,8 @@ impl App {
             return false;
         }
         if alt {
-            if let KeyCode::Char(c @ '1'..='7') = key.code {
-                let idx = if c == '7' {
-                    self.context_help_group()
-                } else {
-                    c.to_digit(10).unwrap_or(0) as usize
-                };
+            if let KeyCode::Char(c @ '1'..='6') = key.code {
+                let idx = c.to_digit(10).unwrap_or(0) as usize;
                 self.shortcuts_group = Some(idx);
                 self.shortcuts_scroll = 0;
             }
@@ -1031,12 +1002,16 @@ impl App {
                 false,
             )
         };
-        let w = if single {
-            area.width.saturating_sub(4).max(40).min(88)
-        } else {
-            area.width.saturating_sub(4).max(40).min(120)
-        };
-        let inner_w = w.saturating_sub(2).max(1) as usize;
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(format!(" {} ", title), theme.title_style()));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 {
+            return;
+        }
+        let inner_w = inner.width.max(1) as usize;
         let key_col = groups
             .iter()
             .flat_map(|g| g.rows.iter())
@@ -1082,29 +1057,6 @@ impl App {
                 }
             }
         }
-        let h = if single {
-            (lines.len() as u16 + 3)
-                .clamp(7, area.height.saturating_sub(2).max(7))
-                .min(area.height.max(1))
-        } else {
-            area.height.saturating_sub(2).max(8).min(area.height.max(8))
-        };
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, area);
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(theme.border_style())
-            .title(Span::styled(format!(" {} ", title), theme.title_style()));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
-        if inner.height == 0 || inner.width == 0 {
-            return;
-        }
         let nav_h = 1u16.min(inner.height);
         let content_h = inner.height.saturating_sub(nav_h);
         let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
@@ -1120,12 +1072,12 @@ impl App {
         );
         let nav = if self.lang.is_zh() {
             if single {
-                " Alt+1-7 切换分组 · ↑↓/PgUp/PgDn 滚动 · Esc 关闭 · Ctrl+T 关闭 "
+                " Alt+1-6 切换分组 · ↑↓/PgUp/PgDn 滚动 · Esc 关闭 · Ctrl+T 关闭 "
             } else {
                 " ↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Esc 关闭 · Ctrl+T 开启/关闭本窗口 "
             }
         } else if single {
-            " Alt+1-7 switch group · ↑↓/PgUp/PgDn scroll · Esc close · Ctrl+T close "
+            " Alt+1-6 switch group · ↑↓/PgUp/PgDn scroll · Esc close · Ctrl+T close "
         } else {
             " ↑↓/PgUp/PgDn scroll · Home/End · Esc close · Ctrl+T opens/closes this window "
         };
@@ -1134,6 +1086,7 @@ impl App {
             nav_area,
         );
     }
+
 
 
     fn cell_preview_instrument(&self, cell: &Cell, ch: usize) -> Instrument {
@@ -1771,17 +1724,17 @@ impl App {
                 PromptKind::SaveAs => (
                     "另存为",
                     "保存到新路径，并把当前编辑文件切换到新文件（原文件保留）。",
-                    "输入 .json 路径；省略扩展名会自动追加 .json。Enter 确认 · Esc 取消".into(),
+                    "输入 .json 路径；省略扩展名会自动追加 .json。".into(),
                 ),
                 PromptKind::SaveRename => (
                     "保存并重命名",
                     "保存到新路径，重命名当前文件（删除旧的 JSON 文件）并切换过去。",
-                    "输入新的 .json 路径；Enter 确认 · Esc 取消".into(),
+                    "输入新的 .json 路径。".into(),
                 ),
                 PromptKind::SaveAsRename => (
                     "另存并重命名（副本）",
                     "另存一份新文件名副本（保留原文件与当前编辑路径）。",
-                    "输入副本 .json 路径；Enter 确认 · Esc 取消".into(),
+                    "输入副本 .json 路径。".into(),
                 ),
             }
         } else {
@@ -1794,35 +1747,26 @@ impl App {
                 PromptKind::SaveAs => (
                     "Save As",
                     "Save to a new path and switch the current project to the new file (original kept).",
-                    "Enter a .json path (extension added automatically if omitted). Enter confirm · Esc cancel".into(),
+                    "Enter a .json path (extension added automatically if omitted).".into(),
                 ),
                 PromptKind::SaveRename => (
                     "Save + Rename",
                     "Save to a new path, rename the current JSON file (old removed) and switch to it.",
-                    "Enter the new .json path; Enter confirm · Esc cancel".into(),
+                    "Enter the new .json path.".into(),
                 ),
                 PromptKind::SaveAsRename => (
                     "Save As + Rename (copy)",
                     "Save a renamed copy while keeping the original file and current project path.",
-                    "Enter the copy .json path; Enter confirm · Esc cancel".into(),
+                    "Enter the copy .json path.".into(),
                 ),
             }
         };
-        let w = area.width.saturating_sub(4).max(30).min(100);
-        let h = 10u16.min(area.height.saturating_sub(2).max(3));
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, popup);
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(theme.border_style())
             .title(Span::styled(format!(" {} ", title), theme.title_style()));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 {
             return;
         }
@@ -1842,6 +1786,13 @@ impl App {
             Span::styled("▌", theme.selected_bold_style()),
         ]));
         lines.push(Line::from(Span::styled(hint, theme.muted_style())));
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "Enter confirm · Esc cancel · Ctrl+U clear · ←/→ Home/End · Backspace/Delete erase",
+                "Enter 确认 · Esc 取消 · Ctrl+U 清空 · ←/→ Home/End 光标 · Backspace/Delete 删除",
+            ),
+            theme.muted_style(),
+        )));
         if let Some(err) = &prompt.error {
             lines.push(Line::from(Span::styled(format!(" ! {err}"), theme.error_style())));
         }
@@ -1850,6 +1801,7 @@ impl App {
             inner,
         );
     }
+
 
     fn export_wav(&mut self) {
         let path = self.export_dir().join(format!("{}.wav", self.slug()));
@@ -2337,13 +2289,9 @@ impl App {
                     KeyCode::Char('e') | KeyCode::Char('E') => self.cycle_channel_engine_key(),
                     KeyCode::Char('d') | KeyCode::Char('D') => self.toggle_channel_mute_key(),
                     KeyCode::Char('t') | KeyCode::Char('T') => self.cycle_row_speed_key(),
-                    KeyCode::Char(c @ '1'..='7') => {
-                        if c == '7' {
-                            self.open_context_help();
-                        } else {
-                            let idx = c.to_digit(10).unwrap_or(0) as usize;
-                            self.open_shortcut_group(idx);
-                        }
+                    KeyCode::Char(c @ '1'..='6') => {
+                        let idx = c.to_digit(10).unwrap_or(0) as usize;
+                        self.open_shortcut_group(idx);
                     }
                     KeyCode::Char('8') => {
                         self.adjust_current_section_rows(-1);
@@ -2762,25 +2710,38 @@ impl App {
         true
     }
 
+    fn active_modal(&self) -> u8 {
+        if self.file_prompt.is_some() {
+            1
+        } else if self.section_prompt.is_some() {
+            2
+        } else if self.show_sections {
+            3
+        } else if self.show_shortcuts {
+            4
+        } else if self.show_help {
+            5
+        } else {
+            0
+        }
+    }
+
+    fn draw_modal_panel(&mut self, frame: &mut Frame, area: Rect) {
+        match self.active_modal() {
+            1 => self.draw_prompt(frame, area),
+            2 => self.draw_section_prompt(frame, area),
+            3 => self.draw_sections(frame, area),
+            4 => self.draw_shortcuts(frame, area),
+            5 => self.draw_tutorial(frame, area),
+            _ => {}
+        }
+    }
+
     fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
-        if self.scope_fullscreen {
+        let modal = self.active_modal();
+        if self.scope_fullscreen && modal == 0 {
             self.draw_scopes(frame, area);
-            if self.show_help {
-                self.draw_tutorial(frame, area);
-            }
-            if self.file_prompt.is_some() {
-                self.draw_prompt(frame, area);
-            }
-            if self.show_sections {
-                self.draw_sections(frame, area);
-            }
-            if self.section_prompt.is_some() {
-                self.draw_section_prompt(frame, area);
-            }
-            if self.show_shortcuts {
-                self.draw_shortcuts(frame, area);
-            }
             return;
         }
         let width = area.width.max(1) as usize;
@@ -2807,7 +2768,11 @@ impl App {
                 .direction(Direction::Horizontal)
                 .constraints([Constraint::Length(pat_w), Constraint::Length(ctrl_w)])
                 .split(body);
-            self.draw_pattern(frame, cols[0]);
+            if modal != 0 {
+                self.draw_modal_panel(frame, cols[0]);
+            } else {
+                self.draw_pattern(frame, cols[0]);
+            }
             let max_controls = body.height.saturating_sub(4).max(1);
             let controls_h = (((body.height as u32 * 24 + 50) / 100) as u16)
                 .clamp(6, 14)
@@ -2853,28 +2818,17 @@ impl App {
                     Constraint::Length(history_h),
                 ])
                 .split(body);
-            self.draw_pattern(frame, rows[0]);
+            if modal != 0 {
+                self.draw_modal_panel(frame, rows[0]);
+            } else {
+                self.draw_pattern(frame, rows[0]);
+            }
             self.draw_hardware(frame, rows[1]);
             self.draw_jianpu(frame, rows[2]);
             self.draw_controls(frame, rows[3]);
             self.draw_history(frame, rows[4]);
         }
         frame.render_widget(Paragraph::new(footer_lines), chunks[2]);
-        if self.show_help {
-            self.draw_tutorial(frame, area);
-        }
-        if self.file_prompt.is_some() {
-            self.draw_prompt(frame, area);
-        }
-        if self.show_sections {
-            self.draw_sections(frame, area);
-        }
-        if self.section_prompt.is_some() {
-            self.draw_section_prompt(frame, area);
-        }
-        if self.show_shortcuts {
-            self.draw_shortcuts(frame, area);
-        }
     }
 
     fn header_lines(&self, width: usize) -> Vec<Line<'static>> {
@@ -4152,8 +4106,40 @@ impl App {
         let theme = self.theme;
         let style = theme.muted_style();
         let zh = self.lang.is_zh();
-        let help_key = if zh { "Alt+7" } else { "Alt+7" };
-        let hint = match self.focus {
+        let modal_hint: Option<&'static str> = if self.file_prompt.is_some() {
+            Some(if zh {
+                "文件路径：Enter 确认 · Esc 取消 · Ctrl+U 清空 · ←/→ Home/End · Backspace/Delete 删除"
+            } else {
+                "File path: Enter confirm · Esc cancel · Ctrl+U clear · ←/→ Home/End · Backspace/Delete erase"
+            })
+        } else if self.section_prompt.is_some() {
+            Some(if zh {
+                "章节名称：Enter 确认 · Esc 取消 · Ctrl+U 清空 · Backspace/Delete 删除"
+            } else {
+                "Section name: Enter confirm · Esc cancel · Ctrl+U clear · Backspace/Delete erase"
+            })
+        } else if self.show_sections {
+            Some(if zh {
+                "章节：↑↓ 选择 · Enter 跳转 · ←/→ 速度 · Alt+8/9 行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭"
+            } else {
+                "Sections: ↑↓ select · Enter jump · ←/→ speed · Alt+8/9 rows · n add · r rename · d delete · Esc close"
+            })
+        } else if self.show_shortcuts {
+            Some(if zh {
+                "快捷键：↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Alt+1..6 切换分组 · Esc/Ctrl+T 关闭"
+            } else {
+                "Shortcuts: ↑↓/PgUp/PgDn scroll · Home/End · Alt+1..6 switch group · Esc/Ctrl+T close"
+            })
+        } else if self.show_help {
+            Some(if zh {
+                "帮助/教程：←/→ 翻页 · ↑↓/PgUp/PgDn 滚动 · 1-9 跳页 · Home 顶部 · F1/Esc 关闭"
+            } else {
+                "Help/tutorial: ←/→ page · ↑↓/PgUp/PgDn scroll · 1-9 jump · Home top · F1/Esc close"
+            })
+        } else {
+            None
+        };
+        let hint = modal_hint.unwrap_or(match self.focus {
             Focus::Pattern => {
                 if zh {
                     "编曲：音符键输入 · Enter 试听格 · Ctrl+Enter 试听行 · Backspace 删音符 · Del 清格 · f 效果"
@@ -4175,25 +4161,13 @@ impl App {
                     "History: ↑↓ select · PgUp/PgDn page · Enter restore · Backspace delete note"
                 }
             }
-        };
-        let active = self.show_shortcuts && self.shortcuts_group == Some(self.context_help_group());
-        let help_style = if active {
-            theme.tab_selected_style()
-        } else {
-            style
-        };
+        });
         vec![
-            Span::styled(
-                if zh {
-                    format!("帮助 [{help_key}] ")
-                } else {
-                    format!("Help [{help_key}] ")
-                },
-                help_style,
-            ),
+            Span::styled(if zh { "F1 帮助 · " } else { "F1 Help · " }, style),
             Span::styled(hint, style),
         ]
     }
+
 
 
 
@@ -4213,15 +4187,6 @@ impl App {
         }
         let page_idx = self.tutorial_page.min(pages.len() - 1);
         let (page_title, page_lines) = &pages[page_idx];
-        let h = area.height.saturating_sub(2).max(3);
-        let w = area.width.saturating_sub(4).max(20).min(118);
-        let popup = Rect::new(
-            area.x + (area.width.saturating_sub(w)) / 2,
-            area.y + (area.height.saturating_sub(h)) / 2,
-            w,
-            h,
-        );
-        frame.render_widget(Clear, area);
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(theme.border_style())
@@ -4235,11 +4200,12 @@ impl App {
                 ),
                 theme.title_style(),
             ));
-        let inner = block.inner(popup);
-        frame.render_widget(block, popup);
-        if inner.height == 0 || inner.width == 0 {
+        let popup = block.inner(area);
+        frame.render_widget(block, area);
+        if popup.height == 0 || popup.width == 0 {
             return;
         }
+        let inner = popup;
         let nav_h = 1u16.min(inner.height);
         let content_h = inner.height.saturating_sub(nav_h);
         let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
@@ -4282,7 +4248,6 @@ impl App {
         );
     }
 }
-
 
 fn expand_path(raw: &str) -> PathBuf {
     if let Some(rest) = raw.strip_prefix("~/") {
@@ -4957,8 +4922,9 @@ mod tests {
         };
         app.focus = Focus::Pattern;
         let p = text(&app);
+        assert!(p.contains("F1 帮助"), "{p}");
         assert!(p.contains("编曲"), "{p}");
-        assert!(p.contains("Alt+7"), "{p}");
+        assert!(!p.contains("Alt+7"), "{p}");
         assert!(!p.contains("[Alt+1"), "{p}");
         assert!(!p.contains("Space 播放"), "{p}");
         app.focus = Focus::Control;
@@ -4969,22 +4935,33 @@ mod tests {
         let h = text(&app);
         assert!(h.contains("历史记录"), "{h}");
         assert!(!h.contains("歌曲与乐器"), "{h}");
+        app.show_sections = true;
+        let sec = text(&app);
+        assert!(sec.contains("章节"), "{sec}");
+        app.show_sections = false;
+        app.show_help = true;
+        let help = text(&app);
+        assert!(help.contains("帮助/教程"), "{help}");
     }
 
     #[test]
-    fn alt7_opens_current_module_help_group() {
-        for (focus, group) in [
-            (Focus::Pattern, 2),
-            (Focus::Control, 3),
-            (Focus::History, 6),
-        ] {
-            let mut app = App::new(Song::new(), true, Lang::Zh);
-            app.focus = focus;
-            let k = KeyEvent::new(KeyCode::Char('7'), KeyModifiers::ALT);
-            app.handle_key(k);
-            assert!(app.show_shortcuts);
-            assert_eq!(app.shortcuts_group, Some(group));
-        }
+    fn f1_toggles_help_and_modal_priority_is_integrated() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        let f1 = KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE);
+        app.handle_key(f1);
+        assert!(app.show_help);
+        assert_eq!(app.active_modal(), 5);
+        let alt7 = KeyEvent::new(KeyCode::Char('7'), KeyModifiers::ALT);
+        let mut app2 = App::new(Song::new(), true, Lang::Zh);
+        app2.handle_key(alt7);
+        assert!(!app2.show_shortcuts, "Alt+7 help was removed in favor of F1");
+        app.file_prompt = Some(FilePrompt {
+            kind: PromptKind::Open,
+            input: Vec::new(),
+            cursor: 0,
+            error: None,
+        });
+        assert_eq!(app.active_modal(), 1);
     }
 
     #[test]

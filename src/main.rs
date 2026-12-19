@@ -65,9 +65,8 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     Ctrl+X           clear current pattern / 清除 Pattern
     Ctrl+N / Ctrl+D  new / duplicate pattern / 新增/复制 Pattern
     Ctrl+← / Ctrl+→  previous / next order slot / 切换 order
-    Ctrl+T           full categorized shortcut popup (Esc closes) / 快捷键分类
-    Alt+1..Alt+6    File/Edit/Sect/View/Export/History group popups / 分类分组小窗
-    Alt+7            active module shortcut help popup / 当前模块快捷帮助
+    Ctrl+T           inline full categorized shortcut panel (Esc closes) / 快捷键分类面板
+    Alt+1..Alt+6    inline File/Edit/Sect/View/Export/History panels / 内嵌分组面板
     Ctrl+B           section manager / 章节面板
     Alt+N / M / X    add / rename / delete section / 增改删章节
     Alt+J            toggle piano / jianpu input / 键盘/简谱
@@ -85,7 +84,7 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     F11              export every format / 导出全部
     F9 / F10 / F12   language / scope mode / fullscreen scopes / 视图
     History panel    Tab focus · ↑↓/PgUp/PgDn select · Enter rollback (future grayed) / 历史记录
-    F1               built-in tutorial (12 bilingual pages) / 内置教程
+    F1               built-in help/tutorial panel (12 bilingual pages) / 内嵌帮助教程
     Ctrl+C           quit / 退出
 
 SYNTH ENGINES / 合成引擎:
