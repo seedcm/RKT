@@ -5799,6 +5799,40 @@ impl App {
     }
 
 
+    fn footer_f_items(&self) -> Vec<(&'static str, &'static str)> {
+        if self.lang.is_zh() {
+            vec![
+                ("F1", "新建"),
+                ("F2", "打开"),
+                ("F3", "保存"),
+                ("F4", "关闭"),
+                ("F5", "重置"),
+                ("F6", "改名"),
+                ("F7", "导出"),
+                ("F8", "循环"),
+                ("F9", "示波器"),
+                ("F10", "全屏"),
+                ("F11", "语言"),
+                ("F12", "帮助"),
+            ]
+        } else {
+            vec![
+                ("F1", "New"),
+                ("F2", "Open"),
+                ("F3", "Save"),
+                ("F4", "Close"),
+                ("F5", "Reset"),
+                ("F6", "Rename"),
+                ("F7", "Export"),
+                ("F8", "Loop"),
+                ("F9", "Scope"),
+                ("F10", "Full"),
+                ("F11", "Lang"),
+                ("F12", "Help"),
+            ]
+        }
+    }
+
     fn footer_lines(&self, width: usize) -> Vec<Line<'static>> {
         let w = width.max(1);
         let theme = self.theme;
@@ -5808,17 +5842,64 @@ impl App {
         } else {
             theme.ok_style()
         };
-        let f12 = if self.lang.is_zh() { "F12 帮助" } else { "F12 Help" };
-        let f12_w = text_display_width(f12);
-        let avail = w.saturating_sub(f12_w);
-        let msg = truncate_display(&self.message, avail);
-        let msg_w = text_display_width(&msg);
-        let pad = w.saturating_sub(msg_w + f12_w);
-        let line1 = Line::from(vec![
-            Span::styled(msg, msg_style),
-            Span::styled(" ".repeat(pad), muted),
-            Span::styled(f12.to_string(), muted),
-        ]);
+        // Row 1: global F1-F12 shortcuts on the left, current behavior/status on the far right.
+        let f_items = self.footer_f_items();
+        let sep = " · ";
+        let sep_w = text_display_width(sep);
+        let item_text = |k: &str, l: &str| format!("{k} {l}");
+        let all_width: usize = f_items
+            .iter()
+            .map(|(k, l)| text_display_width(&item_text(k, l)))
+            .sum::<usize>()
+            + sep_w * f_items.len().saturating_sub(1);
+        let msg_raw = self.message.clone();
+        let msg_full_w = text_display_width(&msg_raw);
+        let mut shown_count = f_items.len();
+        let mut left_w = all_width;
+        let mut msg_text = msg_raw.clone();
+        if all_width + 1 + msg_full_w > w {
+            let min_msg = 8usize.min((w / 3).max(1)).max(1);
+            if all_width + 1 + min_msg <= w {
+                let avail = w.saturating_sub(all_width + 1);
+                msg_text = truncate_display(&msg_raw, avail);
+            } else {
+                let max_msg = msg_full_w.min((w / 3).max(4));
+                msg_text = truncate_display(&msg_raw, max_msg);
+                let msg_show_w = text_display_width(&msg_text);
+                let left_budget = w.saturating_sub(msg_show_w + 1);
+                let mut acc = 0usize;
+                let mut count = 0usize;
+                for (k, l) in &f_items {
+                    let iw = text_display_width(&item_text(k, l));
+                    let need = if count == 0 { iw } else { sep_w + iw };
+                    if acc + need <= left_budget {
+                        acc += need;
+                        count += 1;
+                    } else {
+                        break;
+                    }
+                }
+                shown_count = count;
+                left_w = acc;
+            }
+        }
+        let msg_w = text_display_width(&msg_text);
+        let pad = w.saturating_sub(left_w + msg_w);
+        let mut spans: Vec<Span<'static>> = Vec::new();
+        for (idx, (k, l)) in f_items[..shown_count].iter().enumerate() {
+            if idx > 0 {
+                spans.push(Span::styled(sep, muted));
+            }
+            spans.push(Span::styled((*k).to_string(), theme.accent_style()));
+            spans.push(Span::styled(format!(" {l}"), muted));
+        }
+        if pad > 0 {
+            spans.push(Span::styled(" ".repeat(pad), muted));
+        }
+        if !msg_text.is_empty() {
+            spans.push(Span::styled(msg_text, msg_style));
+        }
+        let line1 = Line::from(spans);
         let items = self.footer_hint_items();
         let packed = pack_footer_hint_lines(&items, w);
         let line2 = Line::from(Span::styled(packed[0].clone(), muted));
@@ -8347,8 +8428,8 @@ mod tests {
                 .iter()
                 .map(|l| l.spans.iter().map(|s| s.content.to_string()).collect())
                 .collect();
-            assert!(texts[0].starts_with("测试行为信息"), "{}", texts[0]);
-            assert!(texts[0].ends_with("F12 帮助"), "{}", texts[0]);
+            assert!(texts[0].starts_with("F1 新建"), "{}", texts[0]);
+            assert!(texts[0].ends_with("测试行为信息"), "{}", texts[0]);
             assert_eq!(text_display_width(&texts[0]), width);
             for t in &texts[1..] {
                 assert!(text_display_width(t) <= width, "hint too wide: {t}");
@@ -8403,6 +8484,38 @@ mod tests {
             assert!(texts[1].contains("[F9]"));
             assert!(texts[1].contains("[F11]"));
         }
+    }
+
+    #[test]
+    fn footer_row1_f_keys_left_and_status_right() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.message = "测试状态".into();
+        let lines = app.footer_lines(150);
+        let row1: String = lines[0].spans.iter().map(|s| s.content.to_string()).collect();
+        let keys = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
+        let mut pos = 0usize;
+        for k in keys {
+            let p = row1[pos..].find(&format!("{k} ")).unwrap_or_else(|| panic!("missing {k} in {row1}"));
+            pos += p + k.len() + 1;
+        }
+        assert!(row1.contains("F12 帮助"), "{row1}");
+        assert!(row1.ends_with("测试状态"), "{row1}");
+        assert_eq!(text_display_width(&row1), 150);
+        // Long status is truncated at the right without losing F keys on wide screens.
+        let long = "状态".repeat(80);
+        app.message = long;
+        let lines = app.footer_lines(150);
+        let row1: String = lines[0].spans.iter().map(|s| s.content.to_string()).collect();
+        assert!(row1.starts_with("F1 新建"));
+        assert!(row1.contains("F12 帮助"));
+        assert_eq!(text_display_width(&row1), 150);
+        // Narrow screen: keeps F shortcuts left and message at far right.
+        app.message = "测试状态".into();
+        let lines = app.footer_lines(80);
+        let row1: String = lines[0].spans.iter().map(|s| s.content.to_string()).collect();
+        assert!(row1.starts_with("F1 新建"));
+        assert!(row1.ends_with("测试状态"));
+        assert_eq!(text_display_width(&row1), 80);
     }
 
     #[test]

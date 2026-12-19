@@ -19,7 +19,7 @@ const ZH: &[(&str, &str)] = &[
   · 右列从上到下：简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录。
   · 简谱窗口固定显示 8 行；历史记录窗口固定显示 8 行。
   · 通道硬件与编码窗口固定显示全部 8 个通道（高度足够时每通道两行，较矮时自动单行）。
-  · 底栏以 F12 帮助开头，仅显示当前窗口的上下文提示。
+  · 底栏固定 3 行：第 1 行左侧为 F1–F12 全局快捷键、最右为当前行为/状态信息；第 2/3 行显示当前焦点窗口的主要快捷键提示。
 
 第一次使用：
   1) 按 Space 播放示例曲，观察播放行与示波器。
@@ -287,7 +287,7 @@ const ZH: &[(&str, &str)] = &[
     非编曲窗口显示全局快捷键；编曲窗口额外显示编曲专用快捷键。
   · 快捷键/教程/音符面板/搜索/导出/关闭确认/文件对话框均内嵌主界面 Pattern 区域，
     不弹出独立浮窗；Esc 关闭当前面板。
-  · 底栏以 F12 帮助开头，仅显示当前窗口或当前面板的上下文提示。
+  · 底栏固定 3 行：第 1 行左侧为 F1–F12 全局快捷键、最右为当前行为/状态信息；第 2/3 行显示当前窗口或当前面板的主要快捷键提示。
 
 常见问题：
   · 按字母没有输入音符：编曲固定使用 1-7 简谱输入；字母键现在是命令/移动键。
@@ -339,7 +339,7 @@ Layout:
   · Right column top-to-bottom: Jianpu · Live -> Channel HW & Codes -> Song & Instrument -> History.
   · Jianpu is fixed to 8 rows; History is fixed to 8 rows.
   · Channel HW & Codes always shows all 8 channels (two lines each when tall, one line when short).
-  · Footer starts with F12 Help and only shows contextual hints for the active window.
+  · Footer is fixed to 3 rows: row 1 lists F1–F12 global shortcuts on the left and the current behavior/status on the far right; rows 2/3 show the active window's main shortcuts.
 
 First steps:
   1) Press Space to play the demo; watch the play row and scopes.
@@ -603,7 +603,7 @@ Export (F7 / Ctrl+D):
     Non-Pattern windows show global shortcuts; Pattern adds Pattern-specific shortcuts.
   · Shortcut help/tutorial/note panel/search/export/close prompt/file prompt are all embedded in the
     main Pattern area, never floating dialogs; Esc closes the active panel.
-  · Footer starts with F12 Help and only shows contextual hints for the current window/panel.
+  · Footer is fixed to 3 rows: row 1 lists F1–F12 global shortcuts on the left and the current behavior/status on the far right; rows 2/3 show the current window/panel main shortcuts.
 
 FAQ:
   · Letters do not insert notes: Pattern uses fixed 1-7 jianpu input; letters are now commands/movement.
