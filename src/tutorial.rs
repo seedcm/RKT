@@ -65,9 +65,9 @@ const ZH: &[(&str, &str)] = &[
   9 — 记录循环段落终点
   Enter — 打开音符 / 效果代码面板（例如 C-404445、G-403047、OFF）
   \\ — 按键发声 开 / 关（默认开启）
-  Tab — 打开音符搜索面板（不区分大小写关键字搜索所有通道；字段按通道/行/代码/简谱/引擎/硬件编码从左到右排列，标签按内容宽度自动缩进、与内容上下对齐；宽窗口2行，窄窗口自动换行并保证完整；光标保持中部；Enter 定位选中格）
-  · 搜索面板内每个结果/当前格以横向双行字段表显示：字段按通道、行、代码、简谱、引擎、硬件编码从左到右排列；标签按内容宽度自动缩进并与内容上下对齐；宽窗口为2行，窄窗口在各自列内自动换行缩进并保证信息完整显示。
-  · 搜索面板内每次手动按 Tab：切换到下一个合成引擎试听当前选中的代码（18 种引擎循环，不自动切换）；Enter 定位到选中格；Esc 关闭搜索窗口并停止试听
+  Tab — 打开音符搜索面板（不区分大小写关键字搜索所有通道；搜索结果单行显示、不显示字段名称，内容按通道/行/代码/简谱/引擎/硬件编码从左到右排列；↑↓ 选择结果，仅一个结果时默认选中；Enter 跳转到对应通道和格子）
+  · 搜索面板内当前格与搜索结果各占一行，不显示字段名称；内容按通道、行、代码、简谱、引擎、硬件编码从左到右排列；↑↓ 方向键选择结果（仅一个结果时默认选中），Enter 跳转到对应通道和格子。
+  · 搜索面板内每次手动按 Tab：切换到下一个合成引擎试听当前选中的代码（18 种引擎循环，不自动切换）；Esc 关闭搜索窗口并停止试听
   = / - — 增加 / 降低 BPM
   u / d — 增加 / 降低当前格音符八度
   Backspace — 删除当前格内容，保留效果
@@ -170,7 +170,7 @@ const ZH: &[(&str, &str)] = &[
   · 波形本身使用主题 accent 单色稳定绘制，不随振幅改变颜色。
 
 主题：
-  · Ctrl+9 循环切换主题：默认深色 / 亮色 / 黑客绿 / 琥珀 / 单色。
+  · Ctrl+9 循环切换主题：默认（按终端自动深浅色，恢复上一版配色）/ 亮色 / 黑客绿 / 琥珀 / 单色。
   · 主题编号保存到 ~/.config/rkt/config.json，下次启动自动读取。
   · F5 / Ctrl+R 重置当前项目所有设置时，主题和自定义布局一并恢复默认。
 
@@ -276,7 +276,7 @@ const ZH: &[(&str, &str)] = &[
         "帮助、窗口帮助与故障排查",
         r#"帮助系统：
   · F12 或 ? — 打开 / 关闭内置详细教程（本 13 页）。
-  · Tab 搜索面板：横向双行字段表（字段名按内容宽度自动缩进并与内容对齐，宽窗口2行、窄窗口自动换行保完整）；手动按 Tab 逐个切换试听引擎，Enter 定位选中格，Esc 关闭窗口。
+  · Tab 搜索面板：单行结果、不显示字段名称（通道/行/代码/简谱/引擎/硬件编码从左到右）；↑↓ 选择（单个结果默认选中），Enter 跳转通道和格子；手动按 Tab 逐个切换试听引擎，Esc 关闭窗口。
   · Ctrl+F12 或 Ctrl+? — 打开当前窗口帮助面板：
     列出当前窗口适用的全部快捷键；输入英文或快捷键关键字搜索；
     ↑↓/j/k 选择，Enter 执行对应命令（可由单键模拟的命令），Esc 关闭。
@@ -381,9 +381,9 @@ Cancelled legacy shortcuts are listed separately in HELP.md."#,
   9 — record loop range end
   Enter — open note / effect code panel (e.g. C-404445, G-403047, OFF)
   \\ — toggle key audition (default on)
-  Tab — open case-insensitive note keyword search panel (fields ordered left-to-right: channel/row/code/jianpu/engine/HW code; labels auto-indent over content widths and align above values; 2 rows when wide, per-column wrap on narrow with complete info; cursor centered; Enter jumps)
-  · Search results and current cell use two-row horizontal field tables: channel, row, code, jianpu, engine, HW code left-to-right; labels auto-indent based on content widths and align above content; 2 rows when wide, per-column wrap with indentation on narrow windows to keep all info complete.
-  · Inside search panel, each manual Tab press switches to the next synth engine audition for the selected code (all 18 engines in a loop, no auto-advance); Enter jumps to the selected cell; Esc closes and stops audition
+  Tab — open case-insensitive note keyword search panel (single-line results without field names; values ordered channel/row/code/jianpu/engine/HW code left-to-right; ↑↓ selects results, single result auto-selected; Enter jumps to that channel and cell)
+  · Current cell and each search result occupy a single line with no field names; values are ordered channel, row, code, jianpu, engine, HW code left-to-right; ↑↓ selects results (single result auto-selected), Enter jumps to that channel and cell.
+  · Inside search panel, each manual Tab press switches to the next synth engine audition for the selected code (all 18 engines in a loop, no auto-advance); Esc closes and stops audition
   = / - — increase / decrease BPM
   u / d — raise / lower current cell note octave
   Backspace — delete current cell content, keep effect
@@ -483,7 +483,7 @@ Maximize & custom layout:
   · Waveform colour is constant theme accent (does not change with amplitude).
 
 Themes:
-  · Ctrl+9 cycles: Default Dark / Light / Hacker Green / Amber / Mono.
+  · Ctrl+9 cycles: Default (auto dark/light per terminal, previous palette) / Light / Hacker Green / Amber / Mono.
   · Theme id is saved in ~/.config/rkt/config.json and loaded at startup.
   · F5 / Ctrl+R resets current project settings including theme and custom layout.
 
@@ -588,7 +588,7 @@ Export (F7 / Ctrl+D):
         "Help, Window Help & Troubleshooting",
         r#"Help system:
   · F12 or ? — open / close built-in detailed tutorial (these 13 pages).
-  · Tab search panel: two-row horizontal field table (labels auto-indent over content widths and align above values; 2 rows when wide, wrapping on narrow with complete info); manual Tab cycles engine audition; Enter jumps to cell; Esc closes the window.
+  · Tab search panel: single-line results without field names (channel/row/code/jianpu/engine/HW code left-to-right); ↑↓ selects (single result auto-selected), Enter jumps to channel/cell; manual Tab cycles engine audition; Esc closes.
   · Ctrl+F12 or Ctrl+? — open current-window help panel:
     lists all applicable shortcuts for the active window; type English or key keywords to filter;
     ↑↓/j/k select; Enter executes the corresponding command (if single-key executable); Esc closes.

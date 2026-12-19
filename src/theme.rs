@@ -106,12 +106,11 @@ impl Theme {
             2 => if zh { "黑客绿" } else { "Hacker Green" },
             3 => if zh { "琥珀" } else { "Amber" },
             4 => if zh { "单色" } else { "Mono" },
-            _ => if zh { "默认深色" } else { "Default Dark" },
+            _ => if zh { "默认（自动深浅）" } else { "Default (auto)" },
         }
     }
 
     /// Same auto rule as rtop: COLORFGBG background index below 8 means dark.
-    #[allow(dead_code)]
     pub fn auto() -> Self {
         let dark = std::env::var("COLORFGBG")
             .ok()

@@ -142,6 +142,9 @@ pub fn save_preferences(lang: Lang, key_audition: bool) {
 }
 
 pub fn save_preferences_with_theme(lang: Lang, key_audition: bool, theme: usize) {
+    if cfg!(test) {
+        return;
+    }
     let Some(path) = config_path() else { return; };
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
