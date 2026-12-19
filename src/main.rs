@@ -56,7 +56,8 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     0                note off (OFF) / 休止
     Enter            audition selected cell / 试听当前格
     Ctrl+Enter       audition whole row / 试听整行
-    Delete           clear current cell / 清除当前格
+    Backspace        delete current note (keeps effect) / 删除当前音符
+    Delete           clear current cell / 清除当前单元格
     f                cycle effect presets / 循环效果
     [ / ]            previous / next instrument / 切换乐器
     8 / 9            octave down / up / 低八度/高八度
@@ -65,7 +66,8 @@ TUI HOTKEYS / 快捷键 (one canonical key per function):
     Ctrl+N / Ctrl+D  new / duplicate pattern / 新增/复制 Pattern
     Ctrl+← / Ctrl+→  previous / next order slot / 切换 order
     Ctrl+T           full categorized shortcut popup (Esc closes) / 快捷键分类
-    Alt+1..Alt+7    File/Edit/Sect/View/Export/History/Help tag popups / 分类标签小窗
+    Alt+1..Alt+6    File/Edit/Sect/View/Export/History group popups / 分类分组小窗
+    Alt+7            active module shortcut help popup / 当前模块快捷帮助
     Ctrl+B           section manager / 章节面板
     Alt+N / M / X    add / rename / delete section / 增改删章节
     Alt+J            toggle piano / jianpu input / 键盘/简谱

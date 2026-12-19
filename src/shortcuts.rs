@@ -7,20 +7,6 @@ pub struct Group {
     pub rows: Vec<(&'static str, &'static str)>,
 }
 
-/// Footer category tags: (opening shortcut, group index in groups(), short label).
-pub fn tag_groups(lang: Lang) -> Vec<(String, usize, &'static str)> {
-    let labels: [&'static str; 7] = if lang.is_zh() {
-        ["文件", "编辑", "章节", "视图", "导出", "历史", "帮助"]
-    } else {
-        ["File", "Edit", "Sect", "View", "Export", "History", "Help"]
-    };
-    labels
-        .iter()
-        .enumerate()
-        .map(|(i, label)| (format!("Alt+{}", i + 1), i + 1, *label))
-        .collect()
-}
-
 pub fn groups(lang: Lang) -> Vec<Group> {
     if lang.is_zh() {
         vec![
@@ -67,7 +53,8 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                     ("9", "升高输入八度（高八度）"),
                     ("Enter", "试听当前选中格的输出音频"),
                     ("Ctrl+Enter", "试听当前整行全部通道的输出音频"),
-                    ("Delete", "清除当前光标单元格"),
+                    ("Backspace", "删除当前光标音符（保留效果）"),
+                    ("Delete", "清除当前光标单元格（音符 + 乐器 + 效果）"),
                     ("Alt+T", "循环切换当前行速度覆盖（跟随章节/全局 → 1..16 ticks/行 → 跟随）"),
                     ("Ctrl+X", "一键清除当前 Pattern 全部单元格"),
                     ("Ctrl+N", "新增空 Pattern"),
@@ -126,13 +113,13 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "教程与帮助",
                 rows: vec![
                     ("F1", "打开 / 关闭内置详细教程（12 页）"),
-                    ("Alt+1", "打开「文件」快捷键标签小窗"),
-                    ("Alt+2", "打开「编辑」快捷键标签小窗"),
-                    ("Alt+3", "打开「章节/设置」快捷键标签小窗"),
-                    ("Alt+4", "打开「视图」快捷键标签小窗"),
-                    ("Alt+5", "打开「导出」快捷键标签小窗"),
-                    ("Alt+6", "打开「历史」快捷键标签小窗"),
-                    ("Alt+7", "打开「帮助」快捷键标签小窗"),
+                    ("Alt+1", "打开「文件」快捷键分组小窗"),
+                    ("Alt+2", "打开「编辑」快捷键分组小窗"),
+                    ("Alt+3", "打开「章节/设置」快捷键分组小窗"),
+                    ("Alt+4", "打开「视图」快捷键分组小窗"),
+                    ("Alt+5", "打开「导出」快捷键分组小窗"),
+                    ("Alt+6", "打开「历史」快捷键分组小窗"),
+                    ("Alt+7", "打开当前激活模块的快捷键帮助小窗（编曲 / 歌曲与乐器 / 历史）"),
 
                     ("Ctrl+T", "打开 / 关闭快捷键分类弹窗（列出全部快捷键与功能说明）"),
                     ("←/→", "教程：翻页"),
@@ -188,7 +175,8 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                     ("9", "octave up (higher octave)"),
                     ("Enter", "audition audio of the selected cell"),
                     ("Ctrl+Enter", "audition output of every channel in current row"),
-                    ("Delete", "clear current cursor cell"),
+                    ("Backspace", "delete current cursor note (keeps effect)"),
+                    ("Delete", "clear current cursor cell (note + instrument + effect)"),
                     ("Alt+T", "cycle current row speed override (follow section/global -> 1..16 ticks/row)"),
                     ("Ctrl+X", "one-key clear current Pattern"),
                     ("Ctrl+N", "new empty pattern"),
@@ -247,13 +235,13 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 title: "Tutorial & Help",
                 rows: vec![
                     ("F1", "open / close built-in detailed tutorial (12 pages)"),
-                    ("Alt+1", "open File shortcut tag popup"),
-                    ("Alt+2", "open Edit shortcut tag popup"),
-                    ("Alt+3", "open Sections/Settings shortcut tag popup"),
-                    ("Alt+4", "open View shortcut tag popup"),
-                    ("Alt+5", "open Export shortcut tag popup"),
-                    ("Alt+6", "open History shortcut tag popup"),
-                    ("Alt+7", "open Help shortcut tag popup"),
+                    ("Alt+1", "open File shortcut group popup"),
+                    ("Alt+2", "open Edit shortcut group popup"),
+                    ("Alt+3", "open Sections/Settings shortcut group popup"),
+                    ("Alt+4", "open View shortcut group popup"),
+                    ("Alt+5", "open Export shortcut group popup"),
+                    ("Alt+6", "open History shortcut group popup"),
+                    ("Alt+7", "open current active module help popup (Pattern / Song & Instrument / History)"),
 
                     ("Ctrl+T", "open / close categorized shortcut popup (all keys + descriptions)"),
                     ("←/→", "tutorial: page turn"),
@@ -277,22 +265,6 @@ mod tests {
             let g = groups(lang);
             assert!(g.len() >= 6);
             assert!(g.iter().all(|group| !group.title.is_empty() && !group.rows.is_empty()));
-        }
-    }
-
-    #[test]
-    fn tag_groups_cover_non_global_groups() {
-        for lang in [Lang::Zh, Lang::En] {
-            let groups = groups(lang);
-            assert_eq!(groups.len(), 8, "expected Global + 7 tag groups");
-            let tags = tag_groups(lang);
-            assert_eq!(tags.len(), 7);
-            for (i, (key, group_idx, label)) in tags.iter().enumerate() {
-                assert_eq!(key, &format!("Alt+{}", i + 1));
-                assert_eq!(*group_idx, i + 1);
-                assert!(!label.is_empty());
-                assert!(*group_idx < groups.len());
-            }
         }
     }
 

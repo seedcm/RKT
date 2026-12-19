@@ -246,8 +246,8 @@ impl App {
         app.refresh_shared();
         let status = app.audio_status.clone();
         app.set_msg_bi(
-            format!("Ready · {status} · Space play · F1 tutorial · ^O open · ^S save · F3-F8 export"),
-            format!("就绪 · {status} · 空格播放 · F1 教程 · ^O 打开 · ^S 保存 · F3-F8 导出"),
+            format!("Ready · {status}"),
+            format!("就绪 · {status}"),
         );
         app
     }
@@ -964,6 +964,18 @@ impl App {
         self.show_sections = false;
     }
 
+    fn context_help_group(&self) -> usize {
+        match self.focus {
+            Focus::Pattern => 2,
+            Focus::Control => 3,
+            Focus::History => 6,
+        }
+    }
+
+    fn open_context_help(&mut self) {
+        self.open_shortcut_group(self.context_help_group());
+    }
+
     fn handle_shortcuts_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -972,7 +984,11 @@ impl App {
         }
         if alt {
             if let KeyCode::Char(c @ '1'..='7') = key.code {
-                let idx = c.to_digit(10).unwrap_or(0) as usize;
+                let idx = if c == '7' {
+                    self.context_help_group()
+                } else {
+                    c.to_digit(10).unwrap_or(0) as usize
+                };
                 self.shortcuts_group = Some(idx);
                 self.shortcuts_scroll = 0;
             }
@@ -2038,6 +2054,38 @@ impl App {
         self.advance_row();
     }
 
+    fn delete_note(&mut self) {
+        self.jianpu_accidental = 0;
+        let row = self.cursor_row;
+        let ch = self.cursor_ch;
+        let pat = self.pattern_index();
+        let Some(cell) = self
+            .song
+            .patterns
+            .get_mut(pat)
+            .and_then(|p| p.rows.get_mut(row))
+            .and_then(|r| r.get_mut(ch))
+        else {
+            return;
+        };
+        if cell.note == CellNote::Empty && cell.inst.is_none() {
+            self.set_msg_bi(
+                "No note to delete".into(),
+                "当前格没有可删除的音符".into(),
+            );
+            return;
+        }
+        cell.note = CellNote::Empty;
+        cell.inst = None;
+        self.sync_song();
+        let (en, zh) = (
+            format!("Delete note · CH{} row {}", ch + 1, row + 1),
+            format!("删除音符 · CH{} 第 {} 行", ch + 1, row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
     fn clear_cell(&mut self) {
         self.jianpu_accidental = 0;
         let row = self.cursor_row;
@@ -2281,8 +2329,12 @@ impl App {
                     KeyCode::Char('d') | KeyCode::Char('D') => self.toggle_channel_mute_key(),
                     KeyCode::Char('t') | KeyCode::Char('T') => self.cycle_row_speed_key(),
                     KeyCode::Char(c @ '1'..='7') => {
-                        let idx = c.to_digit(10).unwrap_or(0) as usize;
-                        self.open_shortcut_group(idx);
+                        if c == '7' {
+                            self.open_context_help();
+                        } else {
+                            let idx = c.to_digit(10).unwrap_or(0) as usize;
+                            self.open_shortcut_group(idx);
+                        }
                     }
                     KeyCode::Char('8') => {
                         self.adjust_current_section_rows(-1);
@@ -2567,6 +2619,7 @@ impl App {
                     KeyCode::PageDown => self.cursor_row = (self.cursor_row + 16).min(ROWS - 1),
                     KeyCode::Home => self.cursor_row = 0,
                     KeyCode::End => self.cursor_row = ROWS - 1,
+                    KeyCode::Backspace => self.delete_note(),
                     KeyCode::Delete => self.clear_cell(),
                     KeyCode::Char('0') => self.note_off(),
                     KeyCode::Char('f') | KeyCode::Char('F') => {
@@ -2662,6 +2715,10 @@ impl App {
                 KeyCode::Char('f') | KeyCode::Char('F') => {
                     self.focus = Focus::Pattern;
                     self.cycle_effect();
+                }
+                KeyCode::Backspace => {
+                    self.focus = Focus::Pattern;
+                    self.delete_note();
                 }
                 KeyCode::Delete => {
                     self.focus = Focus::Pattern;
@@ -4081,28 +4138,50 @@ impl App {
     fn footer_hint_spans(&self) -> Vec<Span<'static>> {
         let theme = self.theme;
         let style = theme.muted_style();
-        let mut spans: Vec<Span<'static>> = Vec::new();
-        let global_hints = if self.lang.is_zh() {
-            "Space 播放 · Tab 切换 · l 循环 · Ctrl+Z/Y 撤回重做 · Ctrl+T"
-        } else {
-            "Space play · Tab switch · l loop · Ctrl+Z/Y undo/redo · Ctrl+T all"
-        };
-        spans.push(Span::styled(global_hints, style));
-        for (key, group_idx, label) in shortcuts::tag_groups(self.lang) {
-            spans.push(Span::styled(" ", style));
-            let active = self.show_shortcuts && self.shortcuts_group == Some(group_idx);
-            let tag = format!("[{key} {label}]");
-            spans.push(Span::styled(
-                tag,
-                if active {
-                    theme.tab_selected_style()
+        let zh = self.lang.is_zh();
+        let help_key = if zh { "Alt+7" } else { "Alt+7" };
+        let hint = match self.focus {
+            Focus::Pattern => {
+                if zh {
+                    "编曲：音符键输入 · Enter 试听格 · Ctrl+Enter 试听行 · Backspace 删音符 · Del 清格 · f 效果"
                 } else {
-                    style
+                    "Pattern: note keys · Enter audition · Ctrl+Enter row · Backspace delete note · Del clear cell · f effect"
+                }
+            }
+            Focus::Control => {
+                if zh {
+                    "歌曲与乐器：↑↓ 选择 · ←→ 调整 · Home/End 首尾"
+                } else {
+                    "Song & Instrument: ↑↓ select · ←→ adjust · Home/End first/last"
+                }
+            }
+            Focus::History => {
+                if zh {
+                    "历史记录：↑↓ 选择 · PgUp/PgDn 翻页 · Enter 回溯 · Backspace 删音符"
+                } else {
+                    "History: ↑↓ select · PgUp/PgDn page · Enter restore · Backspace delete note"
+                }
+            }
+        };
+        let active = self.show_shortcuts && self.shortcuts_group == Some(self.context_help_group());
+        let help_style = if active {
+            theme.tab_selected_style()
+        } else {
+            style
+        };
+        vec![
+            Span::styled(
+                if zh {
+                    format!("帮助 [{help_key}] ")
+                } else {
+                    format!("Help [{help_key}] ")
                 },
-            ));
-        }
-        spans
+                help_style,
+            ),
+            Span::styled(hint, style),
+        ]
     }
+
 
 
 
@@ -4830,6 +4909,69 @@ mod tests {
         assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
         assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(62));
         assert_eq!(app.history.len(), 3);
+    }
+
+    #[test]
+    fn backspace_deletes_note_but_preserves_effect() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.cursor_row = 0;
+        app.cursor_ch = 0;
+        let effect = Effect::default().next_preset();
+        let cell = &mut app.song.patterns[0].rows[0][0];
+        cell.note = CellNote::Note(60);
+        cell.inst = Some(0);
+        cell.effect = effect;
+        app.handle_key(key(KeyCode::Backspace));
+        let cell = app.song.patterns[0].rows[0][0];
+        assert_eq!(cell.note, CellNote::Empty);
+        assert_eq!(cell.inst, None);
+        assert_eq!(cell.effect, effect);
+        assert_eq!(app.history.len(), 2);
+        let before = app.history.len();
+        app.handle_key(key(KeyCode::Backspace));
+        assert_eq!(app.history.len(), before, "deleting empty note must not add history");
+    }
+
+    #[test]
+    fn footer_help_only_shows_active_module() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        let text = |app: &App| -> String {
+            app.footer_hint_spans()
+                .iter()
+                .map(|s| s.content.as_ref().to_string())
+                .collect()
+        };
+        app.focus = Focus::Pattern;
+        let p = text(&app);
+        assert!(p.contains("编曲"), "{p}");
+        assert!(p.contains("Alt+7"), "{p}");
+        assert!(!p.contains("[Alt+1"), "{p}");
+        assert!(!p.contains("Space 播放"), "{p}");
+        app.focus = Focus::Control;
+        let c = text(&app);
+        assert!(c.contains("歌曲与乐器"), "{c}");
+        assert!(!c.contains("编曲"), "{c}");
+        app.focus = Focus::History;
+        let h = text(&app);
+        assert!(h.contains("历史记录"), "{h}");
+        assert!(!h.contains("歌曲与乐器"), "{h}");
+    }
+
+    #[test]
+    fn alt7_opens_current_module_help_group() {
+        for (focus, group) in [
+            (Focus::Pattern, 2),
+            (Focus::Control, 3),
+            (Focus::History, 6),
+        ] {
+            let mut app = App::new(Song::new(), true, Lang::Zh);
+            app.focus = focus;
+            let k = KeyEvent::new(KeyCode::Char('7'), KeyModifiers::ALT);
+            app.handle_key(k);
+            assert!(app.show_shortcuts);
+            assert_eq!(app.shortcuts_group, Some(group));
+        }
     }
 
     #[test]

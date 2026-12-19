@@ -23,7 +23,7 @@ const ZH: &[(&str, &str)] = &[
   · 简谱（硬件面板下方）：实时显示当前 Pattern 的简谱网格（1=C · '高八度 · ,低八度 · 0休止）。
   · 歌曲与乐器（简谱下方）：BPM、Speed、乐器、合成引擎、ADSR、FM/OPL2 参数。
   · 历史记录（歌曲与乐器下方）：按操作列出全部历史步骤（可无限增长），Tab 聚焦后可用 ↑↓ 选择并按 Enter 回溯到任意步骤。
-  · 底栏：按类别分组的快捷键提示与最近操作/导出状态消息。
+  · 底栏：当前激活窗口模块的帮助提示与最近操作/导出状态消息。
 
 第一次使用建议：
   1) 按 Space 播放示例曲，观察 Pattern 自动滚动、通道示波器与标题高亮。
@@ -70,7 +70,8 @@ const ZH: &[(&str, &str)] = &[
   1-7 — 简谱模式：当前八度 C D E F G A B；# / b 前缀输入升 / 降号（如 #1、b3）
   Alt+J — 切换 键盘音符 ↔ 简谱 1-7
   0 — 写入 OFF（休止 / 断音）
-  Delete — 清空当前光标单元格
+  Backspace — 删除当前光标音符（保留效果）
+  Delete — 清空当前光标单元格（音符 / 乐器 / 效果）
   f — 循环效果预设（--- / 0xy / 4xy / 1xx / 2xx / Axy）
   [ / ] — 上一个 / 下一个乐器（默认 11 个乐器）
   8 / 9 — 降低 / 升高输入八度（1..7）
@@ -100,7 +101,7 @@ const ZH: &[(&str, &str)] = &[
   · 速度优先级：行速度 > 章节速度 > 全局 Speed；顶部 SPD 在覆盖时高亮并显示 (行)/(章节)
   · 引擎优先级：单通道引擎 > 全局引擎 > 音符所在乐器的合成引擎
   · 顶栏显示“引擎 …”“通道引擎 CHx”“关闭通道 CHx”并以高亮色区分状态；通道硬件与编码面板显示实际生效的引擎与寄存器编码。
-  · 底栏左侧直接显示全局快捷键；右侧以标签展示各分类；按 Alt+1…Alt+7 打开对应分类小窗，完整列表按 Ctrl+T 查看。
+  · 底栏仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助]；Alt+7 打开当前模块帮助小窗，Ctrl+T 打开完整分类总览。
 
 历史记录面板（歌曲与乐器下方）：
   · 在历史面板按音符键（键盘或简谱）会自动切回编曲面板并输入音符；
@@ -131,11 +132,10 @@ const ZH: &[(&str, &str)] = &[
   · “歌曲与乐器”下方是“历史记录”面板：按项列出所有编辑操作（不设 100 步上限，按内存增长），
     Tab 切到该窗口，↑↓/PgUp/PgDn/Home/End 选择，Enter 回溯到选中步骤；当前步骤之后的
     已执行记录保留并灰色显示，可再次选择回溯。
-  · 底栏左侧直接展示全局快捷键（Space/Tab/l/Ctrl+Z/Y/Ctrl+T），右侧展示分类标签
-    [Alt+1 文件] [Alt+2 编辑] [Alt+3 章节] [Alt+4 视图] [Alt+5 导出] [Alt+6 历史] [Alt+7 帮助]；
-    按 Alt+1…7 打开对应分组小窗，列出该组全部快捷键与说明；小窗内 Alt+1…7 切换分组、
-    Esc 或 Ctrl+T 关闭；Ctrl+T 也可从主界面打开全部分类总览。
-  · 顶栏与标签式底栏会按窗口宽度自动换行；底栏左侧直显全局快捷键，右侧为 Alt+1..7 分类标签。
+  · 底栏只显示当前激活窗口模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助]；
+    不再常驻显示全局快捷键或其他模块标签；按 Alt+7 打开当前模块快捷键帮助小窗，
+    Ctrl+T 打开全部分类总览；Alt+1…6 可直接打开对应分组小窗；小窗内 Alt+1…7 切换、Esc/Ctrl+T 关闭。
+  · 顶栏与上下文帮助底栏会按窗口宽度自动换行；底栏仅显示当前激活模块帮助提示与 Alt+7 帮助入口。
   · 功能开启/非默认状态时对应标签高亮显示：播放、循环开、非全部示波器模式、简谱输入、
     切换后的语言、全屏等使用选中高亮色；关闭/默认状态保持普通次要颜色。
   · 主界面 Pattern 通道标题（CH1…CH8）在对应列存在未保存修改时使用黄色高亮（含音符/乐器/效果修改、通道引擎、全局引擎或通道关闭修改）；顶栏“已修改”提示同步以黄色高亮列出被修改的通道（如 `已修改 CH1,CH3 *`），保存/加载/关闭或撤回后恢复。
@@ -156,7 +156,7 @@ const ZH: &[(&str, &str)] = &[
     无信号或停止后立即变为次要暗色（○）；短促鼓点只让标题高亮闪烁。
   · 示波器波形本身始终保持恒定强调色与稳定绘制，不随信号闪烁。
   · 波纹颜色统一使用主题强调色，不再随振幅变化。
-  · 底栏左侧直显全局快捷键，右侧为 [Alt+1 文件]…[Alt+7 帮助] 标签；按 Alt+1…7 打开对应分组小窗，Ctrl+T 打开完整分类弹窗，Esc 关闭。"#,
+  · 底栏仅显示当前激活模块帮助提示与 [Alt+7 帮助] 入口；Alt+7 打开当前模块帮助小窗，Alt+1…6 打开其他分组，Ctrl+T 打开完整分类弹窗，Esc 关闭。"#,
     ),
     (
         "编曲基础",
@@ -168,7 +168,7 @@ const ZH: &[(&str, &str)] = &[
 音符输入：
   · 光标移到目标通道与行，按 zsxdcvgbhnjm（当前八度）或 q2w3er5t6y7u（高八度）。
   · 单元格同时记录当前乐器编号；用 [ ] 选乐器或到乐器面板调整。
-  · 按 0 写入 OFF 让通道进入 Release；Delete 清空单元格；8 / 9 调整八度。
+  · 按 0 写入 OFF 让通道进入 Release；Backspace 删除音符（保留效果）；Delete 清空整个单元格；8 / 9 调整八度。
 Pattern 与 Order：
   · Pattern 是 64 行 × 8 通道片段；Order 是播放顺序表。
   · Ctrl+N 新增空 Pattern；Ctrl+D 复制当前 Pattern 并追加到顺序表。
@@ -333,7 +333,7 @@ Pattern 与 Order：
 简谱输入模式：
   · Alt+J 在“键盘音符”和“简谱 1-7”之间切换，顶栏会显示当前输入模式。
   · 简谱模式：1-7 = 当前八度的 C D E F G A B；可先按 # 或 b 再按 1-7 输入升 / 降号
-    （如 #1 = C#、b7 = Bb/A#）；0 = OFF/休止；8 / 9 调整八度；Delete 清除当前格；f 切换效果。
+    （如 #1 = C#、b7 = Bb/A#）；0 = OFF/休止；8 / 9 调整八度；Backspace 删除音符（保留效果）；Delete 清除整个单元格；f 切换效果。
   · 键盘模式：保留 ZSXDCVGBHNJM / Q2W3ER5T6Y7U 两排钢琴键位。
 按键发声与即时预听：
   · 按键发声开关默认开启。按 Alt+P，或在“歌曲与乐器”面板选择第 16 项“按键发声”，
@@ -351,7 +351,7 @@ Pattern 与 Order：
     示波器/硬件面板标注 ×；可随时 Ctrl+Z 撤回。
 一键清除：
   · Ctrl+X 一键清空当前 Pattern 的全部 64×8 单元格并立即生效（标记已修改）。
-  · Delete 只清除当前光标单元格；0 写入 OFF 而不是删除该格。
+  · Backspace 仅删除当前光标音符并保留效果；Delete 清除整个单元格；0 写入 OFF 而不是删除该格。
   · 所有章节/清除/参数修改后可按 Ctrl+S 保存，Ctrl+O 导入工程恢复。"#,
     ),
     (
@@ -369,8 +369,8 @@ Pattern 与 Order：
   · ● 表示当前步骤，○ 表示灰色后续步骤，▸ 表示当前选中项；撤回/回溯会恢复歌曲内容与“已修改”状态，
     并立即同步到播放线程；采样数据不会重复占用内存；打开/关闭项目会重置历史。
 快捷键分类总览：
-  · 底栏左侧直显全局快捷键（Space/Tab/l/Ctrl+Z/Y/Ctrl+T），右侧为分类标签 [Alt+1 文件]…[Alt+7 帮助]；
-    按 Alt+1…7 打开该组小窗，列出该组所有快捷键和功能说明；小窗内 Alt+1…7 切换、Esc/Ctrl+T 关闭；Ctrl+T 为全部分类总览。
+  · 底栏仅显示当前激活模块（编曲 / 歌曲与乐器 / 历史记录）的帮助提示与 [Alt+7 帮助] 入口；
+    Alt+7 打开当前模块快捷键帮助小窗，Alt+1…6 打开其他分组，Esc/Ctrl+T 关闭；Ctrl+T 为全部分类总览。
   · 按 Ctrl+T 打开完整分类弹窗；弹窗内按类别列出全部快捷键及说明。
   · 弹窗内 ↑↓ / PgUp / PgDn 滚动，Home/End 首尾，Esc 关闭；再按 Ctrl+T 也可关闭。
   · 快捷键弹窗与教程、章节面板、文件对话框互斥，打开时会自动关闭教程/章节面板。
@@ -399,7 +399,7 @@ Screen regions:
   · Jianpu (below HW & Codes): live numbered-notation grid of the current Pattern (1=C · 'up octave · ,down octave · 0 rest).
   · Song & Instrument (below Jianpu): BPM, Speed, instrument, synth, ADSR, FM/OPL2 parameters.
   · History (below Song & Instrument): lists every operation step (unbounded); Tab focus, ↑↓ select, Enter rolls back to any step.
-  · Footer: categorized shortcut hints plus the latest action/export status message.
+  · Footer: help hint for the active panel/module plus the latest action/export status message.
 
 First run:
   1) Press Space to play the demo; watch auto-scrolling, scopes and title highlights.
@@ -446,7 +446,8 @@ Pattern panel:
   1-7 — jianpu mode: C D E F G A B in current octave; prefix # / b for sharp/flat (e.g. #1, b3)
   Alt+J — toggle piano keys <-> jianpu 1-7
   0 — write OFF (note off/release)
-  Delete — clear current cursor cell
+  Backspace — delete current cursor note (keeps effect)
+  Delete — clear current cursor cell (note / instrument / effect)
   f — cycle effect presets (---/0xy/4xy/1xx/2xx/Axy)
   [ / ] — previous / next instrument (11 defaults)
   8 / 9 — octave down / up (1..7)
@@ -479,7 +480,7 @@ Song & Instrument panel:
     shows (ROW)/(SECTION) while overridden
   · Engine precedence: per-channel engine > global engine > cell instrument's synth engine
   · Header shows "ENGINE …", "CH ENG CHx", "MUTED CHx" highlighted by state; Channel HW & Codes shows effective engine & registers.
-  · Footer directly shows global shortcuts on the left; category tags [Alt+1 File]…[Alt+7 Help] open group popups; Ctrl+T opens the full reference.
+  · Footer only shows the active module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help]; Alt+7 opens the current module help popup, Ctrl+T opens the full reference.
 
 History panel (below Song & Instrument):
   · Note keys (keyboard or jianpu) switch focus to Pattern and insert notes;
@@ -508,11 +509,10 @@ History panel (below Song & Instrument):
     title shows visible rows and 1=C; # sharp, ' high octave, , low octave, 0 OFF/rest, · empty; updates live.
   · Below Song & Instrument is History: lists every edit operation (no 100-step cap, grows with memory);
     Tab focuses it; ↑↓/PgUp/PgDn/Home/End select; Enter rolls back; executed records after current step stay grayed and selectable.
-  · Footer left side directly shows global shortcuts (Space/Tab/l/Ctrl+Z/Y/Ctrl+T); right side shows category tags
-    [Alt+1 File] [Alt+2 Edit] [Alt+3 Sect] [Alt+4 View] [Alt+5 Export] [Alt+6 History] [Alt+7 Help].
-    Alt+1…7 opens that group's small popup with all its shortcuts and descriptions; inside the popup
-    Alt+1…7 switches groups, Esc or Ctrl+T closes; Ctrl+T also opens the full categorized popup from the main view.
-  · Top info and the tag-based footer wrap as the window resizes; global shortcuts appear directly on the left, category tags on the right.
+  · Footer only shows the currently active window module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help];
+    global shortcuts and other module tags are no longer shown in the footer; Alt+7 opens the active module's shortcut help popup,
+    Ctrl+T opens the full categorized overview; Alt+1…6 open their group popups; inside a popup Alt+1…7 switches, Esc/Ctrl+T closes.
+  · Top info and the contextual help footer wrap as the window resizes; the footer only shows the active module's help hint.
   · Labels highlight when a feature is on/non-default: playing, loop on, non-All scope mode,
     jianpu input, changed language, fullscreen, etc.; off/default labels stay muted.
   · Main Pattern channel titles (CH1…CH8) turn yellow when that column has unsaved changes (cells, channel/global engine or channel mute); the header modified hint highlights in yellow and lists the channels (e.g. `modified CH1,CH3 *`), clearing after save/load/close or undo.
@@ -535,7 +535,7 @@ Oscilloscope:
     and dim (muted + ○) immediately when silent or stopped; drum hits blink the title only.
   · The waveform itself stays constant accent colour and is drawn steadily without blinking.
   · Waveform colour is a single accent colour; it no longer changes with amplitude.
-  · Footer directly shows global shortcuts on the left and [Alt+1 File]…[Alt+7 Help] tags on the right; Alt+1…7 opens the matching group popup, Ctrl+T opens the full reference, Esc closes."#,
+  · Footer only shows the active module help hint and [Alt+7 Help]; Alt+7 opens the current module help popup, Alt+1…6 open other groups, Ctrl+T opens the full reference, Esc closes."#,
     ),
     (
         "Tracker Basics",
@@ -548,7 +548,7 @@ Note entry:
   · Move to a channel/row and press zsxdcvgbhnjm (current octave) or
     q2w3er5t6y7u (one octave higher).
   · The cell also stores the current instrument; pick with [ ] or the instrument panel.
-  · 0 writes OFF (release); Delete clears the cell; 8 / 9 change octave.
+  · 0 writes OFF (release); Backspace deletes the note (keeps effect); Delete clears the whole cell; 8 / 9 change octave.
 Pattern & Order:
   · A pattern is 64 rows x 8 channels; the order list defines playback sequence.
   · Section rows: Alt+8 / Alt+9 (or setting 36) changes how many rows the current section plays
@@ -713,7 +713,7 @@ Import behaviour:
 Jianpu (numbered notation) input:
   · Alt+J toggles between piano keys and jianpu 1-7; the header shows the current mode.
   · Jianpu mode: 1-7 = C D E F G A B in the current octave; prefix # or b before 1-7 for
-    sharp / flat (e.g. #1 = C#, b7 = Bb/A#); 0 = OFF; 8 / 9 change octave; Delete clears; f effects.
+    sharp / flat (e.g. #1 = C#, b7 = Bb/A#); 0 = OFF; 8 / 9 change octave; Backspace deletes note (keeps effect); Delete clears cell; f effects.
   · Piano mode keeps ZSXDCVGBHNJM / Q2W3ER5T6Y7U key mappings.
 Key audition & live preview:
   · Key audition is on by default. Press Alt+P, or choose the 16th "Key audition" setting in
@@ -733,7 +733,7 @@ Channel mute / off:
     channel label turns red, and scopes/hardware mark ×; undo with Ctrl+Z.
 One-key clear:
   · Ctrl+X clears every cell in the current pattern (64×8) immediately (marks dirty).
-  · Delete clears only the cursor cell; 0 writes OFF instead of deleting.
+  · Backspace deletes only the cursor note and keeps the effect; Delete clears the whole cell; 0 writes OFF instead of deleting.
   · Save after edits with Ctrl+S; restore with Ctrl+O."#,
     ),
     (
@@ -752,8 +752,8 @@ One-key clear:
   · Undo/rollback restores song content and modified state, syncing live to playback; sample
     waveforms are not duplicated in memory; open/close resets history.
 Categorized shortcut reference:
-  · Footer directly shows global shortcuts on the left (Space/Tab/l/Ctrl+Z/Y/Ctrl+T); tags [Alt+1 File]…[Alt+7 Help] on the right;
-    Alt+1…7 opens the group small window listing all shortcuts & descriptions; inside Alt+1…7 switches, Esc/Ctrl+T closes; Ctrl+T = full overview.
+  · Footer only shows the active module's help hint (Pattern / Song & Instrument / History) and [Alt+7 Help];
+    Alt+7 opens the active module shortcut help popup, Alt+1…6 open other groups, Esc/Ctrl+T closes; Ctrl+T = full overview.
   · Press Ctrl+T to open the full categorized shortcut popup; Esc closes it.
   · In the popup: ↑↓ / PgUp / PgDn scroll, Home/End jump, Esc or Ctrl+T closes.
   · The shortcut popup closes tutorial/section panels when opened.
