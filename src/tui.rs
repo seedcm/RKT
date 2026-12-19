@@ -3260,13 +3260,50 @@ impl App {
         }
     }
 
-    fn open_pattern_search(&mut self) {
-        self.pattern_search = Some(PatternSearchPanel {
-            query: Vec::new(),
-            cursor: 0,
-            selected: 0,
-        });
+    fn search_cell_fields(&self, row: usize, ch: usize, include_position: bool) -> Vec<(String, String)> {
+        let pat = self.pattern_index();
+        let cell = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(row))
+            .and_then(|r| r.get(ch))
+            .copied()
+            .unwrap_or_default();
+        let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+        let jianpu = jianpu_cell_token(cell);
+        let inst = self.cell_preview_instrument(&cell, ch);
+        let engine = self.song.effective_engine(ch, inst.synth);
+        let zh = self.lang.is_zh();
+        let engine_label = engine.label_in(zh);
+        let note_opt = match cell.note {
+            CellNote::Note(m) => Some(m),
+            _ => None,
+        };
+        let hw = hardware_code(&inst, note_opt, engine);
+        if include_position {
+            vec![
+                (
+                    self.tr("Current", "当前格").to_string(),
+                    format!("CH{} · {} {}", ch + 1, self.tr("row", "行"), row + 1),
+                ),
+                (self.tr("Code", "代码").to_string(), code),
+                (self.tr("Jianpu", "简谱").to_string(), jianpu),
+                (self.tr("Engine", "引擎").to_string(), engine_label.to_string()),
+                (self.tr("HW Code", "硬件编码").to_string(), hw),
+            ]
+        } else {
+            vec![
+                (self.tr("Channel", "通道").to_string(), format!("CH{}", ch + 1)),
+                (self.tr("Row", "行").to_string(), format!("{:03}", row + 1)),
+                (self.tr("Code", "代码").to_string(), code),
+                (self.tr("Jianpu", "简谱").to_string(), jianpu),
+                (self.tr("Engine", "引擎").to_string(), engine_label.to_string()),
+                (self.tr("HW Code", "硬件编码").to_string(), hw),
+            ]
+        }
     }
+
 
     fn pattern_search_matches(&self, query: &str) -> Vec<(usize, usize)> {
         let q = query.trim().to_lowercase();
@@ -3294,38 +3331,14 @@ impl App {
         out
     }
 
-    fn pattern_search_entry_text(&self, row: usize, ch: usize, width: usize) -> String {
-        let pat = self.pattern_index();
-        let cell = self
-            .song
-            .patterns
-            .get(pat)
-            .and_then(|p| p.rows.get(row))
-            .and_then(|r| r.get(ch))
-            .copied()
-            .unwrap_or_default();
-        let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
-        let jianpu = jianpu_cell_token(cell);
-        let inst = self.cell_preview_instrument(&cell, ch);
-        let engine = self.song.effective_engine(ch, inst.synth);
-        let zh = self.lang.is_zh();
-        let engine_label = engine.label_in(zh);
-        let note_opt = match cell.note {
-            CellNote::Note(m) => Some(m),
-            _ => None,
-        };
-        let hw = hardware_code(&inst, note_opt, engine);
-        let text = format!(
-            " CH{} row {:03}  {code}  {} {}  {} · {}",
-            ch + 1,
-            row + 1,
-            self.tr("JP", "简"),
-            jianpu,
-            engine_label,
-            hw
-        );
-        truncate_display(&text, width.max(1))
+    fn open_pattern_search(&mut self) {
+        self.pattern_search = Some(PatternSearchPanel {
+            query: Vec::new(),
+            cursor: 0,
+            selected: 0,
+        });
     }
+
 
     fn handle_pattern_search_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
@@ -3435,93 +3448,162 @@ impl App {
         let inner = block.inner(area);
         frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 { return; }
+        let width = inner.width as usize;
         let query: String = panel.query.iter().collect();
         let matches = self.pattern_search_matches(&query);
         let selected = panel.selected.min(matches.len().saturating_sub(1));
-        let pat = self.pattern_index();
-        let cur_cell = self
-            .song
-            .patterns
-            .get(pat)
-            .and_then(|p| p.rows.get(self.cursor_row))
-            .and_then(|r| r.get(self.cursor_ch))
-            .copied()
-            .unwrap_or_default();
-        let mut lines: Vec<Line> = Vec::new();
-        lines.push(Line::from(vec![
-            Span::styled(format!(" {}: ", self.tr("Search", "搜索")), theme.accent_style()),
-            Span::styled(query.clone(), theme.text_style()),
-            Span::styled("▌", theme.selected_bold_style()),
-            Span::styled(format!("  ({} {})", matches.len(), self.tr("matches", "个匹配")), theme.muted_style()),
-        ]));
-        let cur_jp = jianpu_cell_token(cur_cell);
-        let cur_inst = self.cell_preview_instrument(&cur_cell, self.cursor_ch);
-        let cur_engine = self.song.effective_engine(self.cursor_ch, cur_inst.synth);
-        let cur_note_opt = match cur_cell.note {
-            CellNote::Note(m) => Some(m),
-            _ => None,
-        };
-        let cur_hw = hardware_code(&cur_inst, cur_note_opt, cur_engine);
-        let cur_code = format!("{}{}{}", cur_cell.note_text(), cur_cell.inst_text(), cur_cell.effect_text());
-        let cur_line = truncate_display(
-            &format!(
-                " {} CH{} row {} · {cur_code} · {} {} · {} · {}",
-                self.tr("Current cell:", "当前格："),
-                self.cursor_ch + 1,
-                self.cursor_row + 1,
-                self.tr("JP", "简"),
-                cur_jp,
-                cur_engine.label_in(self.lang.is_zh()),
-                cur_hw
-            ),
-            inner.width as usize,
+
+        // Shared label column across every field block so all values align.
+        let label_candidates = [
+            self.tr("Search", "搜索"),
+            self.tr("Audition", "试听"),
+            self.tr("Current", "当前格"),
+            self.tr("Channel", "通道"),
+            self.tr("Row", "行"),
+            self.tr("Code", "代码"),
+            self.tr("Jianpu", "简谱"),
+            self.tr("Engine", "引擎"),
+            self.tr("HW Code", "硬件编码"),
+        ];
+        let label_w = label_candidates
+            .iter()
+            .map(|s| text_display_width(s))
+            .max()
+            .unwrap_or(4);
+        let accent = theme.accent_style();
+        let text_style = theme.text_style();
+        let muted = theme.muted_style();
+        let selected_style = theme.selected_style();
+
+        let mut header_lines: Vec<Line> = Vec::new();
+        let query_value = format!(
+            "{query}▌  ({} {})",
+            matches.len(),
+            self.tr("results", "条结果")
         );
-        lines.push(Line::from(Span::styled(cur_line, theme.muted_style())));
-        let mut has_tour_line = false;
+        let search_block = format_field_block(
+            &[(self.tr("Search", "搜索").to_string(), query_value)],
+            width,
+            label_w,
+            "  ",
+        );
+        for (left, right) in search_block {
+            header_lines.push(Line::from(vec![
+                Span::styled(left, accent),
+                Span::styled(right, text_style),
+            ]));
+        }
+        let current_fields = self.search_cell_fields(self.cursor_row, self.cursor_ch, true);
+        for (left, right) in format_field_block(&current_fields, width, label_w, "  ") {
+            header_lines.push(Line::from(vec![
+                Span::styled(left, accent),
+                Span::styled(right, text_style),
+            ]));
+        }
         if let Some(tour) = &self.engine_tour {
             let idx = tour.engine_idx % ALL_SYNTHS.len();
             let label = ALL_SYNTHS[idx].label_in(self.lang.is_zh());
             let total = ALL_SYNTHS.len();
-            let tour_line = format!(
-                " {} {}/{}: {} · {} CH{} row {} · Tab {} · Esc {}",
-                self.tr("Audition", "试听"),
+            let tour_val = format!(
+                "{}/{}: {} · {} CH{} {} {} · Tab {} · Esc {}",
                 idx + 1,
                 total,
                 label,
                 self.tr("selected", "选中"),
                 tour.ch + 1,
+                self.tr("row", "行"),
                 tour.row + 1,
                 self.tr("next engine", "下一个引擎"),
                 self.tr("close", "关闭")
             );
-            lines.push(Line::from(Span::styled(
-                truncate_display(&tour_line, inner.width as usize),
-                theme.accent_style(),
+            let tour_block = format_field_block(
+                &[(self.tr("Audition", "试听").to_string(), tour_val)],
+                width,
+                label_w,
+                "  ",
+            );
+            for (left, right) in tour_block {
+                header_lines.push(Line::from(vec![
+                    Span::styled(left, accent),
+                    Span::styled(right, theme.tab_selected_style()),
+                ]));
+            }
+        }
+
+        let hint_text = self.tr(
+            "↑↓ select (centered) · Tab audition engines in order · Enter jump · Esc close · case-insensitive keyword e.g. c-4/off/445",
+            "↑↓ 选择（光标保持中部）· Tab 顺序试听不同引擎 · Enter 跳转 · Esc 关闭 · 不区分大小写关键字，如 c-4/off/445",
+        );
+        let hint_chunks = wrap_words_display(hint_text, width.saturating_sub(2).max(1));
+        let hint_lines: Vec<Line> = hint_chunks
+            .into_iter()
+            .map(|chunk| Line::from(Span::styled(format!("  {chunk}"), muted)))
+            .collect();
+
+        let list_h = (inner.height as usize)
+            .saturating_sub(header_lines.len() + hint_lines.len());
+        let mut entries: Vec<Vec<(String, String)>> = Vec::with_capacity(matches.len());
+        let mut heights: Vec<usize> = Vec::with_capacity(matches.len());
+        for (idx, (row, ch)) in matches.iter().enumerate() {
+            let marker = if idx == selected { "▸ " } else { "  " };
+            let fields = self.search_cell_fields(*row, *ch, false);
+            let block_lines = format_field_block(&fields, width, label_w, marker);
+            heights.push(block_lines.len());
+            entries.push(block_lines);
+        }
+        let total_lines: usize = heights.iter().sum();
+        let start_line = if total_lines <= list_h || list_h == 0 {
+            0
+        } else if matches.is_empty() {
+            0
+        } else {
+            let before: usize = heights.iter().take(selected).sum();
+            let center = before + heights[selected] / 2;
+            center
+                .saturating_sub(list_h / 2)
+                .min(total_lines.saturating_sub(list_h))
+        };
+        let mut result_lines: Vec<Line> = Vec::new();
+        if matches.is_empty() {
+            result_lines.push(Line::from(Span::styled(
+                format!("  {}", self.tr("(no matches)", "（无匹配结果）")),
+                muted,
             )));
-            has_tour_line = true;
+        } else {
+            let mut line_no = 0usize;
+            'outer: for (idx, block_lines) in entries.iter().enumerate() {
+                let is_sel = idx == selected;
+                for (left, right) in block_lines {
+                    if line_no >= start_line {
+                        if result_lines.len() >= list_h {
+                            break 'outer;
+                        }
+                        result_lines.push(if is_sel {
+                            Line::from(vec![
+                                Span::styled(left.clone(), selected_style),
+                                Span::styled(right.clone(), selected_style),
+                            ])
+                        } else {
+                            Line::from(vec![
+                                Span::styled(left.clone(), accent),
+                                Span::styled(right.clone(), text_style),
+                            ])
+                        });
+                    }
+                    line_no += 1;
+                }
+            }
         }
-        let header_lines = if has_tour_line { 4 } else { 3 };
-        let list_h = inner.height.saturating_sub(header_lines) as usize;
-        let start = centered_list_start(selected, matches.len(), list_h);
-        let width = inner.width as usize;
-        for (idx, (row, ch)) in matches.iter().enumerate().skip(start).take(list_h) {
-            let text = self.pattern_search_entry_text(*row, *ch, width);
-            let style = if idx == selected {
-                theme.selected_style()
-            } else {
-                theme.text_style()
-            };
-            lines.push(Line::from(Span::styled(text, style)));
+        let mut lines = header_lines;
+        lines.extend(result_lines);
+        if (inner.height as usize) > lines.len() {
+            lines.extend(hint_lines);
+        } else if !hint_lines.is_empty() {
+            // Prefer keeping field content complete; hint may be clipped only on extreme heights.
         }
-        lines.push(Line::from(Span::styled(
-            self.tr(
-                "↑↓ select (centered) · Tab audition engines in order · Enter jump · Esc close · case-insensitive keyword e.g. c-4/off/445",
-                "↑↓ 选择（光标保持中部）· Tab 顺序试听不同引擎 · Enter 跳转 · Esc 关闭 · 不区分大小写关键字，如 c-4/off/445",
-            ),
-            theme.muted_style(),
-        )));
         frame.render_widget(Paragraph::new(lines), inner);
     }
+
 
     fn open_export_panel(&mut self) {
         self.show_export = true;
@@ -6251,6 +6333,86 @@ fn shortcut_to_key_event(label: &str) -> Option<KeyEvent> {
     Some(KeyEvent::new(code, mods))
 }
 
+fn pad_display_right(text: &str, width: usize) -> String {
+    let w = text_display_width(text);
+    format!("{text}{}", " ".repeat(width.saturating_sub(w)))
+}
+
+fn wrap_words_display(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut cur_w = 0usize;
+    for word in text.split_whitespace() {
+        let ww = text_display_width(word);
+        if ww > width {
+            if !cur.is_empty() {
+                lines.push(cur);
+                cur = String::new();
+                cur_w = 0;
+            }
+            let mut chunk = String::new();
+            let mut cw = 0usize;
+            for ch in word.chars() {
+                let w = char_cell_width(ch);
+                if cw + w > width && !chunk.is_empty() {
+                    lines.push(chunk);
+                    chunk = String::new();
+                    cw = 0;
+                }
+                chunk.push(ch);
+                cw += w;
+            }
+            if !chunk.is_empty() {
+                cur = chunk;
+                cur_w = cw;
+            }
+        } else if cur.is_empty() {
+            cur = word.to_string();
+            cur_w = ww;
+        } else if cur_w + 1 + ww <= width {
+            cur.push(' ');
+            cur.push_str(word);
+            cur_w += 1 + ww;
+        } else {
+            lines.push(cur);
+            cur = word.to_string();
+            cur_w = ww;
+        }
+    }
+    if !cur.is_empty() || lines.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
+/// Lay out labeled fields in an aligned label | value table. Values wrap within
+/// the available width; continuation lines keep the value column indentation.
+fn format_field_block(
+    fields: &[(String, String)],
+    width: usize,
+    label_w: usize,
+    marker: &str,
+) -> Vec<(String, String)> {
+    let prefix_w = 2 + label_w + 3; // marker(2) + label_w + " │ "
+    let value_w = width.saturating_sub(prefix_w).max(1);
+    let mut out = Vec::new();
+    for (fi, (label, value)) in fields.iter().enumerate() {
+        let chunks = wrap_words_display(value, value_w);
+        for (ci, chunk) in chunks.into_iter().enumerate() {
+            let left = if ci == 0 {
+                let mark = if fi == 0 { marker } else { "  " };
+                format!("{mark}{} │ ", pad_display_right(label, label_w))
+            } else {
+                format!("  {} │ ", " ".repeat(label_w))
+            };
+            out.push((left, chunk));
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
 fn centered_list_start(selected: usize, len: usize, height: usize) -> usize {
     if len == 0 || height == 0 || len <= height {
         return 0;
@@ -6995,14 +7157,23 @@ mod tests {
         );
         assert!(app.pattern_search_matches("a03").contains(&(2, 0)));
 
-        let entry = app.pattern_search_entry_text(2, 0, 200);
-        assert!(entry.contains("C-401A03"), "{entry}");
-        assert!(entry.contains("简 1"), "missing jianpu info: {entry}");
+        let fields = app.search_cell_fields(2, 0, false);
+        let lookup = |label: &str| -> String {
+            fields
+                .iter()
+                .find(|(k, _)| k == label)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(lookup("通道"), "CH1");
+        assert_eq!(lookup("行"), "003");
+        assert_eq!(lookup("代码"), "C-401A03");
+        assert_eq!(lookup("简谱"), "1");
         let inst = app.cell_preview_instrument(&app.song.patterns[0].rows[2][0], 0);
         let engine = app.song.effective_engine(0, inst.synth);
-        assert!(entry.contains(engine.label_in(true)), "missing engine info: {entry}");
+        assert_eq!(lookup("引擎"), engine.label_in(true));
         let hw = hardware_code(&inst, Some(60), engine);
-        assert!(entry.contains(&hw), "missing hardware code: {entry}");
+        assert_eq!(lookup("硬件编码"), hw);
     }
 
     #[test]
@@ -7063,6 +7234,56 @@ mod tests {
         assert!(app.message.contains("没有音符"));
         app.handle_key(key(KeyCode::Esc));
         assert!(app.pattern_search.is_none());
+    }
+
+    #[test]
+    fn search_field_wrap_and_indentation_preserve_complete_info() {
+        let text = "NES $400C=3B $400E=? $400F=08";
+        let wrapped = wrap_words_display(text, 12);
+        assert!(wrapped.len() > 1);
+        for line in &wrapped {
+            assert!(text_display_width(line) <= 12, "line too wide: {line:?}");
+        }
+        let rejoined = wrapped.join(" ");
+        assert_eq!(rejoined, text);
+
+        let fields = vec![
+            ("通道".to_string(), "CH4".to_string()),
+            ("硬件编码".to_string(), text.to_string()),
+        ];
+        let label_w = 8usize;
+        let block = format_field_block(&fields, 32, label_w, "▸ ");
+        assert!(block.len() > 2, "long hardware field must wrap");
+        let expected_left_w = 2 + label_w + 3;
+        for (left, right) in &block {
+            assert_eq!(text_display_width(left), expected_left_w, "left={left:?}");
+            assert!(!right.is_empty());
+            assert!(
+                expected_left_w + text_display_width(right) <= 32,
+                "row too wide: {left:?}{right:?}"
+            );
+        }
+        let all_right: Vec<&str> = block.iter().map(|(_, r)| r.as_str()).collect();
+        let joined = all_right.join(" ");
+        assert!(joined.contains("CH4"));
+        assert!(joined.contains("$400C=3B"));
+        assert!(joined.contains("$400F=08"));
+        // Continuation lines align under the value column.
+        assert!(block[1].0.starts_with("  ") && block[1].0.ends_with(" │ "));
+        assert_eq!(text_display_width(&block[0].0), text_display_width(&block[1].0));
+        // Narrower window wraps even more but never drops information.
+        let narrow = format_field_block(&fields, 20, label_w, "  ");
+        assert!(narrow.len() >= block.len());
+        let narrow_joined: String = narrow
+            .iter()
+            .map(|(_, r)| r.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let narrow_compact: String = narrow_joined
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        assert!(narrow_compact.contains("$400F=08"), "{narrow_compact}");
     }
 
     #[test]

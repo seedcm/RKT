@@ -71,7 +71,7 @@ TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: 
     0                OFF / 休止
     Enter            note/effect code panel (e.g. C-404445) / 音符效果代码面板
     \\               key audition on/off / 按键发声
-    Tab              note keyword search panel; inside: Tab auditions engines in order, Esc closes / 搜索·Tab顺序试听引擎·Esc关闭
+    Tab              search panel: aligned auto-wrapped fields; Tab auditions engines in order; Esc closes / 搜索·字段对齐·Tab试听引擎·Esc关闭
     = / -            BPM + / - / BPM 增减
     u / d            cell note octave + / - / 当前格八度
     Backspace        delete note keep effect / 删音符保留效果
