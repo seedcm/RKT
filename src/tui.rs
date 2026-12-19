@@ -175,6 +175,7 @@ struct PatternSearchPanel {
     query: Vec<char>,
     cursor: usize,
     selected: usize,
+    scroll_x: usize,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -243,6 +244,8 @@ struct App {
     loop_record_active: bool,
     note_panel: Option<NotePanel>,
     pattern_search: Option<PatternSearchPanel>,
+    search_view_width: usize,
+    search_content_width: usize,
     show_export: bool,
     export_selected: usize,
     close_prompt: Option<ClosePrompt>,
@@ -333,6 +336,8 @@ impl App {
             loop_record_active: false,
             note_panel: None,
             pattern_search: None,
+            search_view_width: 0,
+            search_content_width: 0,
             show_export: false,
             export_selected: 0,
             close_prompt: None,
@@ -3165,7 +3170,7 @@ impl App {
             vec![
                 (
                     self.tr("Current", "当前格").to_string(),
-                    format!("CH{} · {} {}", ch + 1, self.tr("row", "行"), row + 1),
+                    format!("CH{} · {} {}", ch + 1, self.tr("row", "行"), row),
                 ),
                 (self.tr("Code", "代码").to_string(), code),
                 (self.tr("Jianpu", "简谱").to_string(), jianpu),
@@ -3175,7 +3180,7 @@ impl App {
         } else {
             vec![
                 (self.tr("Channel", "通道").to_string(), format!("CH{}", ch + 1)),
-                (self.tr("Row", "行").to_string(), format!("{:03}", row + 1)),
+                (self.tr("Row", "行").to_string(), format!("{:02}", row)),
                 (self.tr("Code", "代码").to_string(), code),
                 (self.tr("Jianpu", "简谱").to_string(), jianpu),
                 (self.tr("Engine", "引擎").to_string(), engine_label.to_string()),
@@ -3216,6 +3221,7 @@ impl App {
             query: Vec::new(),
             cursor: 0,
             selected: 0,
+            scroll_x: 0,
         });
     }
 
@@ -3248,7 +3254,7 @@ impl App {
             format!(
                 "Audition CH{} row {}: {} · JP {} · {}",
                 ch + 1,
-                row + 1,
+                row,
                 code,
                 jp,
                 label
@@ -3256,7 +3262,7 @@ impl App {
             format!(
                 "试听 CH{} 第 {} 行：{} · 简谱 {} · {}",
                 ch + 1,
-                row + 1,
+                row,
                 code,
                 jp,
                 label
@@ -3290,8 +3296,8 @@ impl App {
                     self.cursor_ch = ch;
                     self.focus = Focus::Pattern;
                     self.set_msg_bi(
-                        format!("Jumped to CH{} row {}", ch + 1, row + 1),
-                        format!("已跳转到 CH{} 第 {} 行", ch + 1, row + 1),
+                        format!("Jumped to CH{} row {}", ch + 1, row),
+                        format!("已跳转到 CH{} 第 {} 行", ch + 1, row),
                     );
                 }
             }
@@ -3311,6 +3317,7 @@ impl App {
                     panel.query.remove(panel.cursor);
                 }
                 panel.selected = 0;
+                panel.scroll_x = 0;
                 self.pattern_search = Some(panel);
             }
             KeyCode::Delete => {
@@ -3318,14 +3325,29 @@ impl App {
                     panel.query.remove(panel.cursor);
                 }
                 panel.selected = 0;
+                panel.scroll_x = 0;
                 self.pattern_search = Some(panel);
             }
             KeyCode::Left => {
-                panel.cursor = panel.cursor.saturating_sub(1);
+                let max_scroll = self
+                    .search_content_width
+                    .saturating_sub(self.search_view_width);
+                if max_scroll > 0 {
+                    panel.scroll_x = panel.scroll_x.saturating_sub(4).min(max_scroll);
+                } else {
+                    panel.cursor = panel.cursor.saturating_sub(1);
+                }
                 self.pattern_search = Some(panel);
             }
             KeyCode::Right => {
-                if panel.cursor < panel.query.len() { panel.cursor += 1; }
+                let max_scroll = self
+                    .search_content_width
+                    .saturating_sub(self.search_view_width);
+                if max_scroll > 0 {
+                    panel.scroll_x = (panel.scroll_x + 4).min(max_scroll);
+                } else if panel.cursor < panel.query.len() {
+                    panel.cursor += 1;
+                }
                 self.pattern_search = Some(panel);
             }
             KeyCode::Home => {
@@ -3340,12 +3362,14 @@ impl App {
                 panel.query.clear();
                 panel.cursor = 0;
                 panel.selected = 0;
+                panel.scroll_x = 0;
                 self.pattern_search = Some(panel);
             }
             KeyCode::Char(c) if !ctrl && !c.is_control() => {
                 panel.query.insert(panel.cursor, c);
                 panel.cursor += 1;
                 panel.selected = 0;
+                panel.scroll_x = 0;
                 self.pattern_search = Some(panel);
             }
             _ => self.pattern_search = Some(panel),
@@ -3354,8 +3378,11 @@ impl App {
     }
 
 
-    fn draw_pattern_search(&self, frame: &mut Frame, area: Rect) {
-        let Some(panel) = &self.pattern_search else { return; };
+    fn draw_pattern_search(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(panel) = self.pattern_search.as_ref() else { return; };
+        let query: String = panel.query.iter().collect();
+        let selected_panel = panel.selected;
+        let scroll_req = panel.scroll_x;
         let theme = self.theme;
         let block = Block::default()
             .borders(Borders::ALL)
@@ -3368,24 +3395,13 @@ impl App {
         frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 { return; }
         let width = inner.width as usize;
-        let query: String = panel.query.iter().collect();
         let matches = self.pattern_search_matches(&query);
-        let selected = panel.selected.min(matches.len().saturating_sub(1));
+        let selected = selected_panel.min(matches.len().saturating_sub(1));
         let accent = theme.accent_style();
         let text_style = theme.text_style();
         let muted = theme.muted_style();
         let selected_style = theme.selected_style();
         let current_style = theme.tab_selected_style();
-
-        let mut header_lines: Vec<Line> = Vec::new();
-        let query_value = format!(
-            "{query}▌  ({} {})",
-            matches.len(),
-            self.tr("results", "条结果")
-        );
-        for line in wrap_labeled_line(self.tr("Search", "搜索"), &query_value, width) {
-            header_lines.push(Line::from(Span::styled(line, accent)));
-        }
 
         let current_fields = self.search_cell_fields(self.cursor_row, self.cursor_ch, false);
         let labels: Vec<String> = current_fields.iter().map(|(l, _)| l.clone()).collect();
@@ -3398,19 +3414,47 @@ impl App {
         for fields in &result_fields {
             all_rows.push(fields.iter().map(|(_, v)| v.clone()).collect());
         }
-        let (col_w, gap) = layout_search_columns(&labels, &all_rows, width);
+        let (col_w, gap) = layout_search_columns(&labels, &all_rows);
+        let content_width = 2 + col_w.iter().sum::<usize>() + gap * labels.len().saturating_sub(1);
+        self.search_view_width = width;
+        self.search_content_width = content_width;
+        let max_scroll = content_width.saturating_sub(width);
+        let scroll = scroll_req.min(max_scroll);
 
-        // Current cell: single aligned line with values only.
-        let cur_line = format_search_row(&current_values, &col_w, gap, "● ");
-        header_lines.push(Line::from(Span::styled(cur_line, current_style)));
+        let mut header_lines: Vec<Line> = Vec::new();
+        let mut query_value = format!(
+            "{query}▌  ({} {})",
+            matches.len(),
+            self.tr("results", "条结果")
+        );
+        if max_scroll > 0 {
+            query_value.push_str(&format!("  ↔ {}/{}", scroll, max_scroll));
+        }
+        for line in wrap_labeled_line(self.tr("Search", "搜索"), &query_value, width) {
+            header_lines.push(Line::from(Span::styled(line, accent)));
+        }
 
-        // Field names header row directly above search results.
-        let label_row = format_search_labels(&labels, &col_w, gap);
-        header_lines.push(Line::from(Span::styled(label_row, accent)));
+        let full_current = format_search_row(&current_values, &col_w, gap, "● ");
+        let full_labels = format_search_labels(&labels, &col_w, gap);
+        let view_table_line = |text: &str| -> String {
+            if content_width > width {
+                slice_display_columns(text, scroll, width)
+            } else {
+                text.to_string()
+            }
+        };
+        header_lines.push(Line::from(Span::styled(
+            view_table_line(&full_current),
+            current_style,
+        )));
+        header_lines.push(Line::from(Span::styled(
+            view_table_line(&full_labels),
+            accent,
+        )));
 
         let hint_text = self.tr(
-            "● current · ▸ selected · ↑↓ select (single result auto-selected) · Tab audition selected · Enter jump to channel/cell · Esc close · case-insensitive search",
-            "● 当前格 · ▸ 选中 · ↑↓ 方向键选择（仅一个结果默认选中）· Tab 仅试听当前选中结果 · Enter 跳转到对应通道和格子 · Esc 关闭 · 关键字不区分大小写",
+            "● current · ▸ selected · ↑↓ select (single result auto-selected) · ←→ horizontal scroll when overflow · Tab audition selected · Enter jump to channel/cell · Esc close · case-insensitive search",
+            "● 当前格 · ▸ 选中 · ↑↓ 方向键选择（仅一个结果默认选中）· 内容超出时 ←→ 横向滚动 · Tab 仅试听当前选中结果 · Enter 跳转到对应通道和格子 · Esc 关闭 · 关键字不区分大小写",
         );
         let hint_chunks = wrap_words_display(hint_text, width.saturating_sub(2).max(1));
         let hint_lines: Vec<Line> = hint_chunks
@@ -3431,7 +3475,8 @@ impl App {
             for (idx, fields) in result_fields.iter().enumerate().skip(start).take(list_h) {
                 let values: Vec<String> = fields.iter().map(|(_, v)| v.clone()).collect();
                 let marker = if idx == selected { "▸ " } else { "  " };
-                let line = format_search_row(&values, &col_w, gap, marker);
+                let full = format_search_row(&values, &col_w, gap, marker);
+                let line = view_table_line(&full);
                 let style = if idx == selected {
                     selected_style
                 } else {
@@ -3447,6 +3492,7 @@ impl App {
         }
         frame.render_widget(Paragraph::new(lines), inner);
     }
+
 
 
 
@@ -5722,9 +5768,9 @@ impl App {
             })
         } else if self.pattern_search.is_some() {
             Some(if zh {
-                "搜索：输入关键字 · ↑↓ 选择 · Tab 试听当前选中结果 · Enter 跳转到选中通道和格子 · Esc 关闭搜索窗口"
+                "搜索：输入关键字 · ↑↓ 选择 · 超出时 ←→ 横向滚动 · Tab 试听当前选中结果 · Enter 跳转到选中通道和格子 · Esc 关闭搜索窗口"
             } else {
-                "Search: type keyword · ↑↓ select · Tab auditions selected result · Enter jumps to channel/cell · Esc closes search window"
+                "Search: type keyword · ↑↓ select · ←→ horizontal scroll when overflow · Tab auditions selected result · Enter jumps to channel/cell · Esc closes search window"
             })
         } else if self.show_export {
             Some(if zh {
@@ -6235,50 +6281,61 @@ fn pad_right_display(text: &str, width: usize) -> String {
     format!("{text}{}", " ".repeat(width.saturating_sub(w)))
 }
 
-fn layout_search_columns(labels: &[String], rows: &[Vec<String>], width: usize) -> (Vec<usize>, usize) {
+fn layout_search_columns(labels: &[String], rows: &[Vec<String>]) -> (Vec<usize>, usize) {
     let n = labels.len();
     if n == 0 {
         return (Vec::new(), 2);
     }
-    let label_widths: Vec<usize> = labels.iter().map(|l| text_display_width(l)).collect();
-    let natural: Vec<usize> = (0..n)
+    let widths: Vec<usize> = (0..n)
         .map(|i| {
             rows.iter()
                 .map(|r| text_display_width(r.get(i).map(|s| s.as_str()).unwrap_or("")))
                 .max()
                 .unwrap_or(0)
-                .max(label_widths[i])
+                .max(text_display_width(&labels[i]))
         })
         .collect();
-    let prefix = 2usize;
-    let fits = |gap: usize| natural.iter().sum::<usize>() + gap * n.saturating_sub(1) + prefix <= width;
-    if fits(2) {
-        return (natural, 2);
-    }
-    if fits(1) {
-        return (natural, 1);
-    }
-    let label_sum: usize = label_widths.iter().sum();
-    let gap = if prefix + label_sum + n.saturating_sub(1) <= width { 1 } else { 0 };
-    let gaps = gap * n.saturating_sub(1);
-    let avail = width.saturating_sub(prefix + gaps);
-    let mut col_w = label_widths.clone();
-    if avail >= label_sum {
-        let extra = avail - label_sum;
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by_key(|&i| natural[i].saturating_sub(label_widths[i]));
-        let mut rem = extra;
-        for i in order {
-            let need = natural[i].saturating_sub(label_widths[i]);
-            if need > 0 && rem > 0 {
-                let add = need.min(rem);
-                col_w[i] += add;
-                rem -= add;
-            }
-        }
-    }
-    (col_w, gap)
+    (widths, 2)
 }
+
+fn slice_display_columns(text: &str, start_col: usize, max_width: usize) -> String {
+    if max_width == 0 {
+        return String::new();
+    }
+    let mut col = 0usize;
+    let mut out = String::new();
+    let mut out_w = 0usize;
+    for ch in text.chars() {
+        let w = char_cell_width(ch);
+        let next = col + w;
+        if next <= start_col {
+            col = next;
+            continue;
+        }
+        if col < start_col {
+            // A wide char straddles the left edge: show spaces for visible cells.
+            let visible = next.saturating_sub(start_col);
+            if out_w + visible > max_width {
+                break;
+            }
+            out.push_str(&" ".repeat(visible));
+            out_w += visible;
+            col = next;
+            continue;
+        }
+        if out_w + w > max_width {
+            break;
+        }
+        out.push(ch);
+        out_w += w;
+        col = next;
+    }
+    if out_w < max_width {
+        out.push_str(&" ".repeat(max_width - out_w));
+    }
+    out
+}
+
 
 fn format_search_labels(labels: &[String], widths: &[usize], gap: usize) -> String {
     let mut row = String::from("  ");
@@ -7075,7 +7132,7 @@ mod tests {
                 .unwrap_or_default()
         };
         assert_eq!(lookup("通道"), "CH1");
-        assert_eq!(lookup("行"), "003");
+        assert_eq!(lookup("行"), "02");
         assert_eq!(lookup("代码"), "C-401A03");
         assert_eq!(lookup("简谱"), "1");
         let inst = app.cell_preview_instrument(&app.song.patterns[0].rows[2][0], 0);
@@ -7095,7 +7152,6 @@ mod tests {
         assert_eq!(centered_list_start(3, 20, 1), 3);
     }
 
-    #[test]
     #[test]
     fn tab_search_tab_auditions_selected_result_once_and_enter_jumps() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
@@ -7159,7 +7215,7 @@ mod tests {
         let fields = app.search_cell_fields(7, 4, false);
         let labels: Vec<String> = fields.iter().map(|(l, _)| l.clone()).collect();
         let values: Vec<Vec<String>> = vec![fields.iter().map(|(_, v)| v.clone()).collect()];
-        let (widths, gap) = layout_search_columns(&labels, &values, 120);
+        let (widths, gap) = layout_search_columns(&labels, &values);
         let header = format_search_labels(&labels, &widths, gap);
         for label in ["通道", "行", "代码", "简谱", "引擎", "硬件编码"] {
             assert!(header.contains(label), "missing header {label}: {header}");
@@ -7170,7 +7226,8 @@ mod tests {
         assert!(!line.contains("代码"), "result rows must not repeat field labels: {line}");
         assert!(line.contains("C-4"));
         assert!(line.contains("CH5"));
-        assert!(line.contains("008"));
+        assert!(line.contains("07"));
+        assert!(!line.contains("008"), "row number must match pattern zero-based display: {line}");
         let panel = app.pattern_search.as_ref().unwrap();
         assert_eq!(panel.selected, 0);
         app.handle_key(key(KeyCode::Enter));
@@ -7196,6 +7253,50 @@ mod tests {
         assert!(app.pattern_search.is_none());
         assert_eq!((app.cursor_row, app.cursor_ch), (9, 5));
         assert_eq!(app.focus, Focus::Pattern);
+    }
+
+    #[test]
+    fn search_row_numbers_match_pattern_zero_based_grid() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.song.patterns[0].rows[31][2].note = CellNote::Note(60);
+        app.song.patterns[0].rows[31][2].inst = Some(0);
+        app.handle_key(key(KeyCode::Tab));
+        for ch in "C-4".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        let fields = app.search_cell_fields(31, 2, false);
+        let row_value = fields.iter().find(|(k, _)| k == "行").unwrap().1.clone();
+        assert_eq!(row_value, "31");
+        app.handle_key(key(KeyCode::Enter));
+        assert_eq!((app.cursor_row, app.cursor_ch), (31, 2));
+        assert!(app.message.contains("31"), "{}", app.message);
+    }
+
+    #[test]
+    fn search_horizontal_scroll_and_slice_display_columns() {
+        assert_eq!(slice_display_columns("ab中文cd", 2, 4), "中文");
+        assert_eq!(text_display_width(&slice_display_columns("ab中文cd", 2, 4)), 4);
+        assert_eq!(slice_display_columns("ab中文cd", 3, 5), " 文cd");
+        assert_eq!(text_display_width(&slice_display_columns("ab中文cd", 3, 5)), 5);
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.open_pattern_search();
+        app.search_view_width = 20;
+        app.search_content_width = 80;
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 0);
+        app.handle_key(key(KeyCode::Right));
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 4);
+        app.handle_key(key(KeyCode::Right));
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 8);
+        app.handle_key(key(KeyCode::Left));
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 4);
+        app.handle_key(key(KeyCode::Char('a')));
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 0);
+        app.search_content_width = 10;
+        app.pattern_search.as_mut().unwrap().cursor = 0;
+        app.handle_key(key(KeyCode::Right));
+        assert_eq!(app.pattern_search.as_ref().unwrap().cursor, 1);
+        assert_eq!(app.pattern_search.as_ref().unwrap().scroll_x, 0);
     }
 
     #[test]
