@@ -5,7 +5,7 @@ use crate::audio::AudioHandle;
 use crate::export::{save_project, write_it, write_mod, write_mp3, write_wav, write_xm};
 use crate::i18n::Lang;
 use crate::import::{import_file, supported_formats_hint, FileFormat};
-use crate::song::{note_name, Cell, CellNote, Effect, Instrument, Section, Song, SynthType, ALL_SYNTHS, CHANNELS, MAX_SECTION_ROWS, ROWS};
+use crate::song::{note_name, Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, MAX_SECTION_ROWS, ROWS};
 use crate::synth::{midi_to_freq, PlayInfo};
 use crate::shortcuts;
 use crate::theme::Theme;
@@ -177,12 +177,6 @@ struct PatternSearchPanel {
     selected: usize,
 }
 
-struct EngineTour {
-    row: usize,
-    ch: usize,
-    engine_idx: usize,
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 struct LayoutConfig {
     /// Fractions [x, y, w, h] relative to the body area for:
@@ -249,7 +243,6 @@ struct App {
     loop_record_active: bool,
     note_panel: Option<NotePanel>,
     pattern_search: Option<PatternSearchPanel>,
-    engine_tour: Option<EngineTour>,
     show_export: bool,
     export_selected: usize,
     close_prompt: Option<ClosePrompt>,
@@ -340,7 +333,6 @@ impl App {
             loop_record_active: false,
             note_panel: None,
             pattern_search: None,
-            engine_tour: None,
             show_export: false,
             export_selected: 0,
             close_prompt: None,
@@ -1731,7 +1723,6 @@ impl App {
     }
 
     fn reset_to_blank_project(&mut self) {
-        self.stop_engine_tour();
         self.audio.stop();
         let mut song = Song::new();
         song.title = "Untitled".into();
@@ -3147,90 +3138,6 @@ impl App {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
     }
 
-    fn stop_engine_tour(&mut self) {
-        if self.engine_tour.take().is_some() {
-            self.audio.preview_notes(Vec::new());
-        }
-    }
-
-    fn play_engine_tour_step(&mut self, row: usize, ch: usize, idx: usize) -> bool {
-        let pat = self.pattern_index();
-        let Some(cell) = self
-            .song
-            .patterns
-            .get(pat)
-            .and_then(|p| p.rows.get(row))
-            .and_then(|r| r.get(ch))
-            .copied()
-        else {
-            return false;
-        };
-        let CellNote::Note(midi) = cell.note else {
-            self.stop_engine_tour();
-            self.set_msg_bi(
-                "Current cell has no note to audition engines".into(),
-                "当前格没有音符，无法试听不同引擎".into(),
-            );
-            return false;
-        };
-        let idx = idx % ALL_SYNTHS.len();
-        let synth = ALL_SYNTHS[idx];
-        let mut inst = self.cell_preview_instrument(&cell, ch);
-        inst.synth = synth;
-        if synth == SynthType::Sample && inst.sample.is_empty() {
-            inst.sample_rate = 16_000;
-            inst.sample = (0..2048)
-                .map(|i| {
-                    let t = i as f32 / 16_000.0;
-                    (std::f32::consts::TAU * 440.0 * t).sin() * 0.7
-                })
-                .collect();
-        }
-        self.audio
-            .preview_notes(vec![(ch, midi, inst, cell.effect)]);
-        let zh = self.lang.is_zh();
-        let label = synth.label_in(zh);
-        let total = ALL_SYNTHS.len();
-        let (en, zh_msg) = (
-            format!(
-                "Engine audition {}/{}: {} · CH{} row {} (manual Tab next · Esc close)",
-                idx + 1,
-                total,
-                label,
-                ch + 1,
-                row + 1
-            ),
-            format!(
-                "引擎试听 {}/{}：{} · CH{} 第 {} 行（手动按 Tab 下一个 · Esc 关闭）",
-                idx + 1,
-                total,
-                label,
-                ch + 1,
-                row + 1
-            ),
-        );
-        self.set_msg_bi(en, zh_msg);
-        true
-    }
-
-    fn start_or_advance_engine_tour(&mut self, row: usize, ch: usize) {
-        let next_idx = match &self.engine_tour {
-            Some(tour) if tour.row == row && tour.ch == ch => {
-                (tour.engine_idx + 1) % ALL_SYNTHS.len()
-            }
-            _ => {
-                self.stop_engine_tour();
-                0
-            }
-        };
-        if self.play_engine_tour_step(row, ch, next_idx) {
-            self.engine_tour = Some(EngineTour {
-                row,
-                ch,
-                engine_idx: next_idx,
-            });
-        }
-    }
 
 
     fn search_cell_fields(&self, row: usize, ch: usize, include_position: bool) -> Vec<(String, String)> {
@@ -3313,6 +3220,50 @@ impl App {
     }
 
 
+    fn audition_search_result(&mut self, row: usize, ch: usize) {
+        let pat = self.pattern_index();
+        let cell = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(row))
+            .and_then(|r| r.get(ch))
+            .copied()
+            .unwrap_or_default();
+        let CellNote::Note(midi) = cell.note else {
+            self.set_msg_bi(
+                "Selected result has no note to audition".into(),
+                "选中的结果没有可试听的音符".into(),
+            );
+            return;
+        };
+        let inst = self.cell_preview_instrument(&cell, ch);
+        let engine = self.song.effective_engine(ch, inst.synth);
+        let label = engine.label_in(self.lang.is_zh());
+        self.audio
+            .preview_notes(vec![(ch, midi, inst, cell.effect)]);
+        let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+        let jp = jianpu_cell_token(cell);
+        self.set_msg_bi(
+            format!(
+                "Audition CH{} row {}: {} · JP {} · {}",
+                ch + 1,
+                row + 1,
+                code,
+                jp,
+                label
+            ),
+            format!(
+                "试听 CH{} 第 {} 行：{} · 简谱 {} · {}",
+                ch + 1,
+                row + 1,
+                code,
+                jp,
+                label
+            ),
+        );
+    }
+
     fn handle_pattern_search_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let Some(mut panel) = self.pattern_search.take() else { return true; };
@@ -3320,19 +3271,20 @@ impl App {
         let matches = self.pattern_search_matches(&query);
         match key.code {
             KeyCode::Esc => {
-                self.stop_engine_tour();
                 self.set_msg_bi("Search panel closed".into(), "已关闭搜索面板".into());
             }
             KeyCode::Tab => {
-                let (row, ch) = matches
-                    .get(panel.selected)
-                    .copied()
-                    .unwrap_or((self.cursor_row, self.cursor_ch));
-                self.start_or_advance_engine_tour(row, ch);
+                if let Some((row, ch)) = matches.get(panel.selected).copied() {
+                    self.audition_search_result(row, ch);
+                } else {
+                    self.set_msg_bi(
+                        "No search result selected to audition".into(),
+                        "没有选中的搜索结果可试听".into(),
+                    );
+                }
                 self.pattern_search = Some(panel);
             }
             KeyCode::Enter => {
-                self.stop_engine_tour();
                 if let Some((row, ch)) = matches.get(panel.selected).copied() {
                     self.cursor_row = row;
                     self.cursor_ch = ch;
@@ -3342,22 +3294,18 @@ impl App {
                         format!("已跳转到 CH{} 第 {} 行", ch + 1, row + 1),
                     );
                 }
-                // Search panel closes on Enter; after Enter user can input notes as before.
             }
             KeyCode::Up => {
-                self.stop_engine_tour();
                 panel.selected = panel.selected.saturating_sub(1);
                 self.pattern_search = Some(panel);
             }
             KeyCode::Down => {
-                self.stop_engine_tour();
                 if !matches.is_empty() {
                     panel.selected = (panel.selected + 1).min(matches.len() - 1);
                 }
                 self.pattern_search = Some(panel);
             }
             KeyCode::Backspace => {
-                self.stop_engine_tour();
                 if panel.cursor > 0 {
                     panel.cursor -= 1;
                     panel.query.remove(panel.cursor);
@@ -3366,7 +3314,6 @@ impl App {
                 self.pattern_search = Some(panel);
             }
             KeyCode::Delete => {
-                self.stop_engine_tour();
                 if panel.cursor < panel.query.len() {
                     panel.query.remove(panel.cursor);
                 }
@@ -3390,14 +3337,12 @@ impl App {
                 self.pattern_search = Some(panel);
             }
             KeyCode::Char('u') | KeyCode::Char('U') if ctrl => {
-                self.stop_engine_tour();
                 panel.query.clear();
                 panel.cursor = 0;
                 panel.selected = 0;
                 self.pattern_search = Some(panel);
             }
             KeyCode::Char(c) if !ctrl && !c.is_control() => {
-                self.stop_engine_tour();
                 panel.query.insert(panel.cursor, c);
                 panel.cursor += 1;
                 panel.selected = 0;
@@ -3407,6 +3352,7 @@ impl App {
         }
         true
     }
+
 
     fn draw_pattern_search(&self, frame: &mut Frame, area: Rect) {
         let Some(panel) = &self.pattern_search else { return; };
@@ -3441,38 +3387,30 @@ impl App {
             header_lines.push(Line::from(Span::styled(line, accent)));
         }
 
-        // Current cell: single compact line, values only in fixed field order.
         let current_fields = self.search_cell_fields(self.cursor_row, self.cursor_ch, false);
-        let cur_line = compact_search_line(&current_fields, width, "● ");
+        let labels: Vec<String> = current_fields.iter().map(|(l, _)| l.clone()).collect();
+        let current_values: Vec<String> = current_fields.iter().map(|(_, v)| v.clone()).collect();
+        let mut all_rows: Vec<Vec<String>> = vec![current_values.clone()];
+        let result_fields: Vec<Vec<(String, String)>> = matches
+            .iter()
+            .map(|(row, ch)| self.search_cell_fields(*row, *ch, false))
+            .collect();
+        for fields in &result_fields {
+            all_rows.push(fields.iter().map(|(_, v)| v.clone()).collect());
+        }
+        let (col_w, gap) = layout_search_columns(&labels, &all_rows, width);
+
+        // Current cell: single aligned line with values only.
+        let cur_line = format_search_row(&current_values, &col_w, gap, "● ");
         header_lines.push(Line::from(Span::styled(cur_line, current_style)));
 
-        if let Some(tour) = &self.engine_tour {
-            let idx = tour.engine_idx % ALL_SYNTHS.len();
-            let label = ALL_SYNTHS[idx].label_in(self.lang.is_zh());
-            let total = ALL_SYNTHS.len();
-            let tour_val = format!(
-                "{}/{}: {} · {} CH{} {} {} · Tab {} · Esc {}",
-                idx + 1,
-                total,
-                label,
-                self.tr("selected", "选中"),
-                tour.ch + 1,
-                self.tr("row", "行"),
-                tour.row + 1,
-                self.tr("next engine", "下一个引擎"),
-                self.tr("close", "关闭")
-            );
-            for line in wrap_labeled_line(self.tr("Audition", "试听"), &tour_val, width) {
-                header_lines.push(Line::from(Span::styled(
-                    line,
-                    theme.tab_selected_style(),
-                )));
-            }
-        }
+        // Field names header row directly above search results.
+        let label_row = format_search_labels(&labels, &col_w, gap);
+        header_lines.push(Line::from(Span::styled(label_row, accent)));
 
         let hint_text = self.tr(
-            "● current · ▸ selected · ↑↓ select (single result auto-selected) · Tab manual engine audition · Enter jump to cell · Esc close · case-insensitive search",
-            "● 当前格 · ▸ 选中 · ↑↓ 方向键选择（仅一个结果默认选中）· Tab 手动切换试听引擎 · Enter 跳转到选中通道和格子 · Esc 关闭 · 关键字不区分大小写",
+            "● current · ▸ selected · ↑↓ select (single result auto-selected) · Tab audition selected · Enter jump to channel/cell · Esc close · case-insensitive search",
+            "● 当前格 · ▸ 选中 · ↑↓ 方向键选择（仅一个结果默认选中）· Tab 仅试听当前选中结果 · Enter 跳转到对应通道和格子 · Esc 关闭 · 关键字不区分大小写",
         );
         let hint_chunks = wrap_words_display(hint_text, width.saturating_sub(2).max(1));
         let hint_lines: Vec<Line> = hint_chunks
@@ -3490,10 +3428,10 @@ impl App {
                 muted,
             )));
         } else {
-            for (idx, (row, ch)) in matches.iter().enumerate().skip(start).take(list_h) {
-                let fields = self.search_cell_fields(*row, *ch, false);
+            for (idx, fields) in result_fields.iter().enumerate().skip(start).take(list_h) {
+                let values: Vec<String> = fields.iter().map(|(_, v)| v.clone()).collect();
                 let marker = if idx == selected { "▸ " } else { "  " };
-                let line = compact_search_line(&fields, width, marker);
+                let line = format_search_row(&values, &col_w, gap, marker);
                 let style = if idx == selected {
                     selected_style
                 } else {
@@ -3509,6 +3447,7 @@ impl App {
         }
         frame.render_widget(Paragraph::new(lines), inner);
     }
+
 
 
 
@@ -3635,7 +3574,6 @@ impl App {
     }
 
     fn restore_snapshot(&mut self, snap: ProjectSnapshot) {
-        self.stop_engine_tour();
         self.audio.stop();
         self.song = snap.song;
         self.song.clamp();
@@ -3818,7 +3756,6 @@ impl App {
 
     fn reset_all_to_defaults(&mut self) {
         self.push_project_snapshot();
-        self.stop_engine_tour();
         self.audio.stop();
         let mut song = Song::new();
         song.title = "Untitled".into();
@@ -5785,9 +5722,9 @@ impl App {
             })
         } else if self.pattern_search.is_some() {
             Some(if zh {
-                "搜索：输入关键字 · ↑↓ 选择 · Tab 手动切换试听引擎 · Enter 定位选中格 · Esc 关闭搜索窗口"
+                "搜索：输入关键字 · ↑↓ 选择 · Tab 试听当前选中结果 · Enter 跳转到选中通道和格子 · Esc 关闭搜索窗口"
             } else {
-                "Search: type keyword · ↑↓ select · manual Tab cycles audition engines · Enter jumps to cell · Esc closes search window"
+                "Search: type keyword · ↑↓ select · Tab auditions selected result · Enter jumps to channel/cell · Esc closes search window"
             })
         } else if self.show_export {
             Some(if zh {
@@ -6293,18 +6230,81 @@ fn wrap_words_display(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-fn compact_search_line(fields: &[(String, String)], width: usize, marker: &str) -> String {
-    let values: Vec<&str> = fields.iter().map(|(_, value)| value.as_str()).collect();
-    let plus_two = format!("{marker}{}", values.join("  "));
-    if text_display_width(&plus_two) <= width {
-        return plus_two;
-    }
-    let plus_one = format!("{marker}{}", values.join(" "));
-    if text_display_width(&plus_one) <= width {
-        return plus_one;
-    }
-    truncate_display(&plus_two, width)
+fn pad_right_display(text: &str, width: usize) -> String {
+    let w = text_display_width(text);
+    format!("{text}{}", " ".repeat(width.saturating_sub(w)))
 }
+
+fn layout_search_columns(labels: &[String], rows: &[Vec<String>], width: usize) -> (Vec<usize>, usize) {
+    let n = labels.len();
+    if n == 0 {
+        return (Vec::new(), 2);
+    }
+    let label_widths: Vec<usize> = labels.iter().map(|l| text_display_width(l)).collect();
+    let natural: Vec<usize> = (0..n)
+        .map(|i| {
+            rows.iter()
+                .map(|r| text_display_width(r.get(i).map(|s| s.as_str()).unwrap_or("")))
+                .max()
+                .unwrap_or(0)
+                .max(label_widths[i])
+        })
+        .collect();
+    let prefix = 2usize;
+    let fits = |gap: usize| natural.iter().sum::<usize>() + gap * n.saturating_sub(1) + prefix <= width;
+    if fits(2) {
+        return (natural, 2);
+    }
+    if fits(1) {
+        return (natural, 1);
+    }
+    let label_sum: usize = label_widths.iter().sum();
+    let gap = if prefix + label_sum + n.saturating_sub(1) <= width { 1 } else { 0 };
+    let gaps = gap * n.saturating_sub(1);
+    let avail = width.saturating_sub(prefix + gaps);
+    let mut col_w = label_widths.clone();
+    if avail >= label_sum {
+        let extra = avail - label_sum;
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by_key(|&i| natural[i].saturating_sub(label_widths[i]));
+        let mut rem = extra;
+        for i in order {
+            let need = natural[i].saturating_sub(label_widths[i]);
+            if need > 0 && rem > 0 {
+                let add = need.min(rem);
+                col_w[i] += add;
+                rem -= add;
+            }
+        }
+    }
+    (col_w, gap)
+}
+
+fn format_search_labels(labels: &[String], widths: &[usize], gap: usize) -> String {
+    let mut row = String::from("  ");
+    for (i, label) in labels.iter().enumerate() {
+        if i > 0 {
+            row.push_str(&" ".repeat(gap));
+        }
+        let fitted = truncate_display(label, widths[i]);
+        row.push_str(&center_text(&fitted, widths[i]));
+    }
+    row
+}
+
+fn format_search_row(values: &[String], widths: &[usize], gap: usize, marker: &str) -> String {
+    let mut row = pad_right_display(marker, 2);
+    for (i, width) in widths.iter().enumerate() {
+        if i > 0 {
+            row.push_str(&" ".repeat(gap));
+        }
+        let value = values.get(i).map(|s| s.as_str()).unwrap_or("");
+        let fitted = truncate_display(value, *width);
+        row.push_str(&center_text(&fitted, *width));
+    }
+    row
+}
+
 
 fn wrap_labeled_line(label: &str, value: &str, width: usize) -> Vec<String> {
     let prefix = format!("{label}: ");
@@ -7096,7 +7096,8 @@ mod tests {
     }
 
     #[test]
-    fn tab_search_tab_auditions_engines_manually_and_enter_jumps() {
+    #[test]
+    fn tab_search_tab_auditions_selected_result_once_and_enter_jumps() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.focus = Focus::Pattern;
         app.song.patterns[0].rows[2][0].note = CellNote::Note(60);
@@ -7107,64 +7108,44 @@ mod tests {
         assert!(app.pattern_search.is_some());
         app.handle_key(key(KeyCode::Tab));
         assert!(app.pattern_search.is_some(), "Tab must not close search panel");
-        let tour = app.engine_tour.as_ref().expect("engine tour active");
-        assert_eq!((tour.row, tour.ch, tour.engine_idx), (2, 0, 0));
-        assert!(app.message.contains(ALL_SYNTHS[0].label_in(true)), "{}", app.message);
-        // No timer: waiting does not advance; only pressing Tab advances.
-        std::thread::sleep(Duration::from_millis(30));
-        assert_eq!(app.engine_tour.as_ref().unwrap().engine_idx, 0);
+        assert!(app.message.contains("试听"), "{}", app.message);
+        assert!(app.message.contains("C-401---"), "{}", app.message);
+        let first_msg = app.message.clone();
+        // Pressing Tab again just auditions the same selected content (no engine cycling).
         app.handle_key(key(KeyCode::Tab));
-        let tour = app.engine_tour.as_ref().expect("engine tour active");
-        assert_eq!(tour.engine_idx, 1);
-        assert!(app.message.contains(ALL_SYNTHS[1].label_in(true)), "{}", app.message);
-        // Select next result, start audition there, then Enter jumps to that cell.
+        assert_eq!(app.message, first_msg);
+        // Select second result and audition it.
         app.handle_key(key(KeyCode::Down));
         app.handle_key(key(KeyCode::Tab));
-        let tour = app.engine_tour.as_ref().expect("tour restarted for new cell");
-        assert_eq!((tour.row, tour.ch, tour.engine_idx), (5, 3, 0));
+        assert!(app.message.contains("G-401---"), "{}", app.message);
+        assert!(app.message.contains("CH4"), "{}", app.message);
         app.handle_key(key(KeyCode::Enter));
         assert!(app.pattern_search.is_none());
-        assert!(app.engine_tour.is_none());
         assert_eq!((app.cursor_row, app.cursor_ch), (5, 3));
         assert_eq!(app.focus, Focus::Pattern);
     }
 
     #[test]
-    fn tab_search_esc_closes_and_stops_tour() {
+    fn tab_search_esc_closes_and_tab_without_match_keeps_panel() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        assert!(app.message.contains("没有选中"), "{}", app.message);
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.pattern_search.is_none());
+
         app.song.patterns[0].rows[0][0].note = CellNote::Note(60);
-        app.song.patterns[0].rows[0][0].inst = Some(0);
         app.handle_key(key(KeyCode::Tab));
         app.handle_key(key(KeyCode::Tab));
-        assert!(app.engine_tour.is_some());
-        // Pressing Tab after the last engine wraps to the first manually.
-        for _ in 0..ALL_SYNTHS.len() {
-            app.handle_key(key(KeyCode::Tab));
-        }
-        assert_eq!(app.engine_tour.as_ref().unwrap().engine_idx, 0);
-        assert!(app.pattern_search.is_some());
-        app.handle_key(key(KeyCode::Esc));
-        assert!(app.pattern_search.is_none());
-        assert!(app.engine_tour.is_none());
-    }
-
-    #[test]
-
-    fn tab_search_engine_audition_requires_note_and_keeps_panel() {
-        let mut app = App::new(Song::new(), true, Lang::Zh);
-        app.handle_key(key(KeyCode::Tab));
-        assert!(app.pattern_search.is_some());
-        app.handle_key(key(KeyCode::Tab));
-        assert!(app.pattern_search.is_some());
-        assert!(app.engine_tour.is_none());
-        assert!(app.message.contains("没有音符"));
+        assert!(app.message.contains("试听"));
         app.handle_key(key(KeyCode::Esc));
         assert!(app.pattern_search.is_none());
     }
 
     #[test]
-    #[test]
-    fn search_results_are_single_line_without_field_names_and_single_match_is_selected() {
+    fn search_header_names_and_rows_align_without_field_labels_in_results() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.focus = Focus::Pattern;
         app.song.patterns[0].rows[7][4].note = CellNote::Note(60);
@@ -7176,16 +7157,20 @@ mod tests {
         let rows = app.pattern_search_matches("C-4");
         assert_eq!(rows, vec![(7, 4)], "single match expected");
         let fields = app.search_cell_fields(7, 4, false);
-        let line = compact_search_line(&fields, 120, "▸ ");
-        assert!(!line.contains("通道"), "field names must not be shown: {line}");
-        assert!(!line.contains("代码"), "field names must not be shown: {line}");
-        assert!(!line.contains('\n'));
+        let labels: Vec<String> = fields.iter().map(|(l, _)| l.clone()).collect();
+        let values: Vec<Vec<String>> = vec![fields.iter().map(|(_, v)| v.clone()).collect()];
+        let (widths, gap) = layout_search_columns(&labels, &values, 120);
+        let header = format_search_labels(&labels, &widths, gap);
+        for label in ["通道", "行", "代码", "简谱", "引擎", "硬件编码"] {
+            assert!(header.contains(label), "missing header {label}: {header}");
+        }
+        let line = format_search_row(&values[0], &widths, gap, "▸ ");
+        assert_eq!(text_display_width(&line), text_display_width(&header));
+        assert!(line.starts_with("▸ "));
+        assert!(!line.contains("代码"), "result rows must not repeat field labels: {line}");
         assert!(line.contains("C-4"));
         assert!(line.contains("CH5"));
         assert!(line.contains("008"));
-        let narrow = compact_search_line(&fields, 20, "▸ ");
-        assert!(text_display_width(&narrow) <= 20);
-        // Single result is selected by default; Enter jumps to its channel/cell.
         let panel = app.pattern_search.as_ref().unwrap();
         assert_eq!(panel.selected, 0);
         app.handle_key(key(KeyCode::Enter));
@@ -7214,7 +7199,6 @@ mod tests {
     }
 
     #[test]
-
     fn pattern_search_finds_and_jumps_to_cell() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.focus = Focus::Pattern;
