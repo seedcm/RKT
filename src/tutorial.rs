@@ -49,7 +49,7 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+1 / Ctrl+2 / Ctrl+3 — 聚焦编曲 / 歌曲与乐器 / 历史记录
   Ctrl+8 — 最大化 / 恢复当前焦点窗口
   Ctrl+9 — 循环切换主题（保存到配置，下次启动自动读取）
-  Ctrl+0 — 手动布局模式（调整窗口位置与大小，再按保存，下次启动自动读取）
+  Ctrl+0 — 手动布局模式（调整窗口位置与大小，再按保存，下次启动自动读取）；若终端拦截 Ctrl+0（如 foot），使用 Alt+0 或 Ctrl+Shift+0 等价键
   h / ←、l / → — 左/右移动一格或通道；其他窗口可调设置时降低/提高值
   k / ↑、j / ↓ — 上/下移动一格；其他窗口选择上一项/下一项
 
@@ -367,7 +367,7 @@ First steps:
   Ctrl+1 / Ctrl+2 / Ctrl+3 — focus Pattern / Song & Instrument / History
   Ctrl+8 — maximize / restore focused window
   Ctrl+9 — cycle theme (saved; loaded on next start)
-  Ctrl+0 — manual layout mode (move/resize windows; press again to save; loaded next start)
+  Ctrl+0 — manual layout mode (move/resize windows; press again to save; loaded next start); if terminal captures Ctrl+0 (e.g. foot), use Alt+0 or Ctrl+Shift+0 fallback
   h / ←, l / → — move left/right one cell or channel; adjust value down/up on other windows' settings
   k / ↑, j / ↓ — move up/down one row; select previous/next setting in other windows
 

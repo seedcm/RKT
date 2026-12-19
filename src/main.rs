@@ -62,7 +62,7 @@ TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: 
     Ctrl+1/2/3       focus Pattern / Song & Instrument / History / 聚焦窗口
     Ctrl+8           maximize focused window / 最大化当前窗口
     Ctrl+9           cycle theme (saved) / 切换主题并保存
-    Ctrl+0           layout edit mode (save to file) / 手动布局模式
+    Ctrl+0           layout edit mode; fallback Alt+0 / Ctrl+Shift+0 if terminal captures it / 手动布局模式·兼容 Alt+0/Ctrl+Shift+0
     h/← l/→ k/↑ j/↓  move / adjust value in other panels / 移动·调整数值
     Ctrl+C           emergency quit (not in spec; listed in HELP.md) / 应急退出
     Pattern / 编曲:

@@ -4096,7 +4096,8 @@ impl App {
 
     fn handle_layout_edit_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        if ctrl && key.code == KeyCode::Char('0') {
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        if (ctrl || alt) && key.code == KeyCode::Char('0') {
             self.start_or_stop_layout_edit();
             return true;
         }
@@ -4305,7 +4306,13 @@ impl App {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
-        // All unlisted Alt shortcuts were cancelled (listed in HELP.md).
+        // Terminals without extended keyboard support may not deliver Ctrl+0;
+        // Alt+0 is provided as a reliable fallback for layout edit mode.
+        if alt && !ctrl && key.code == KeyCode::Char('0') {
+            self.start_or_stop_layout_edit();
+            return true;
+        }
+        // All other unlisted Alt shortcuts were cancelled (listed in HELP.md).
         if alt {
             return true;
         }
@@ -4315,6 +4322,10 @@ impl App {
                 || matches!(key.code, KeyCode::Char('?') | KeyCode::Char('/')))
         {
             self.open_shortcuts();
+            return true;
+        }
+        if ctrl && shift && key.code == KeyCode::Char('0') {
+            self.start_or_stop_layout_edit();
             return true;
         }
         if ctrl {
@@ -6944,13 +6955,57 @@ pub fn run(song: Song, no_audio: bool, lang: Lang) -> Result<(), String> {
     let mut terminal = ratatui::try_init().map_err(|e| format!("terminal init failed: {e}"))?;
     let _ = crossterm::execute!(
         std::io::stdout(),
-        PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+        PushKeyboardEnhancementFlags(
+            KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
+                | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
+        )
     );
     let mut app = App::new(song, no_audio, lang);
     let result = event_loop(&mut terminal, &mut app);
     let _ = crossterm::execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
     ratatui::restore();
     result
+}
+
+fn normalize_key_event(mut key: KeyEvent) -> KeyEvent {
+    if !key.modifiers.contains(KeyModifiers::CONTROL)
+        && !key.modifiers.contains(KeyModifiers::ALT)
+        && key.modifiers.contains(KeyModifiers::SHIFT)
+    {
+        if let KeyCode::Char(c) = key.code {
+            let mapped = match c {
+                'a'..='z' => c.to_ascii_uppercase(),
+                '/' => '?',
+                '1' => '!',
+                '2' => '@',
+                '3' => '#',
+                '4' => '$',
+                '5' => '%',
+                '6' => '^',
+                '7' => '&',
+                '8' => '*',
+                '9' => '(',
+                '0' => ')',
+                '-' => '_',
+                '=' => '+',
+                '[' => '{',
+                ']' => '}',
+                '\\' => '|',
+                ';' => ':',
+                '\'' => '"',
+                ',' => '<',
+                '.' => '>',
+                '`' => '~',
+                other => other,
+            };
+            if mapped != c {
+                key.code = KeyCode::Char(mapped);
+                key.modifiers.remove(KeyModifiers::SHIFT);
+            }
+        }
+    }
+    key
 }
 
 fn event_loop(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<(), String> {
@@ -6964,7 +7019,7 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<
                 Event::Key(key)
                     if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) =>
                 {
-                    if !app.handle_key(key) {
+                    if !app.handle_key(normalize_key_event(key)) {
                         break;
                     }
                 }
@@ -7123,6 +7178,67 @@ mod tests {
         let (before, after) = note_panel_input_window(&chars, 8, 3);
         assert_eq!(before, "445");
         assert_eq!(after, "");
+    }
+
+    #[test]
+    fn ctrl0_and_terminal_fallback_keys_toggle_layout_edit() {
+        // Ctrl+0 via enhanced keyboard protocol
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.handle_key(ctrl('0'));
+        assert!(app.layout_edit);
+        app.handle_key(ctrl('0'));
+        assert!(!app.layout_edit);
+        // Terminals like foot consume Ctrl+0 for font reset; fallbacks work.
+        let alt0 = KeyEvent::new(KeyCode::Char('0'), KeyModifiers::ALT);
+        app.handle_key(alt0);
+        assert!(app.layout_edit);
+        app.handle_key(alt0);
+        assert!(!app.layout_edit);
+        let ctrl_shift0 = KeyEvent::new(
+            KeyCode::Char('0'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        );
+        app.handle_key(ctrl_shift0);
+        assert!(app.layout_edit);
+        app.handle_key(ctrl_shift0);
+        assert!(!app.layout_edit);
+        // Layout edit finish via fallback while active.
+        app.handle_key(alt0);
+        assert!(app.layout_edit);
+        app.handle_key(KeyCode::Esc.into());
+        assert!(!app.layout_edit);
+    }
+
+    #[test]
+    fn normalize_shifted_keys_from_all_escape_keyboard_protocol() {
+        let upper = normalize_key_event(KeyEvent::new(
+            KeyCode::Char('a'),
+            KeyModifiers::SHIFT,
+        ));
+        assert_eq!(upper.code, KeyCode::Char('A'));
+        assert!(!upper.modifiers.contains(KeyModifiers::SHIFT));
+        let qmark = normalize_key_event(KeyEvent::new(
+            KeyCode::Char('/'),
+            KeyModifiers::SHIFT,
+        ));
+        assert_eq!(qmark.code, KeyCode::Char('?'));
+        let bang = normalize_key_event(KeyEvent::new(
+            KeyCode::Char('1'),
+            KeyModifiers::SHIFT,
+        ));
+        assert_eq!(bang.code, KeyCode::Char('!'));
+        // Already shifted symbol with SHIFT preserved by crossterm stays valid.
+        let qmark2 = normalize_key_event(KeyEvent::new(
+            KeyCode::Char('?'),
+            KeyModifiers::SHIFT,
+        ));
+        assert_eq!(qmark2.code, KeyCode::Char('?'));
+        // Ctrl/Alt combos are not normalized here.
+        let ctrl_a = normalize_key_event(KeyEvent::new(
+            KeyCode::Char('a'),
+            KeyModifiers::CONTROL,
+        ));
+        assert_eq!(ctrl_a.code, KeyCode::Char('a'));
     }
 
     #[test]
