@@ -66,6 +66,7 @@ const ZH: &[(&str, &str)] = &[
   Enter — 打开音符 / 效果代码面板（例如 C-404445、G-403047、OFF）
   \\ — 按键发声 开 / 关（默认开启）
   Tab — 打开音符搜索面板（不区分大小写关键字搜索所有通道；结果行显示简谱与引擎/硬件编码；光标保持中部；Enter 跳转）
+  · 搜索面板内按 Tab：顺序播放当前选中代码在 18 种不同合成引擎下的音频输出（每 0.75 秒自动切换，再按 Tab 立即跳到下一个）；Esc 关闭搜索窗口并停止试听
   = / - — 增加 / 降低 BPM
   u / d — 增加 / 降低当前格音符八度
   Backspace — 删除当前格内容，保留效果
@@ -274,6 +275,7 @@ const ZH: &[(&str, &str)] = &[
         "帮助、窗口帮助与故障排查",
         r#"帮助系统：
   · F12 或 ? — 打开 / 关闭内置详细教程（本 13 页）。
+  · Tab 搜索面板内：Tab 顺序试听不同引擎音频，Esc 关闭窗口。
   · Ctrl+F12 或 Ctrl+? — 打开当前窗口帮助面板：
     列出当前窗口适用的全部快捷键；输入英文或快捷键关键字搜索；
     ↑↓/j/k 选择，Enter 执行对应命令（可由单键模拟的命令），Esc 关闭。
@@ -379,6 +381,7 @@ Cancelled legacy shortcuts are listed separately in HELP.md."#,
   Enter — open note / effect code panel (e.g. C-404445, G-403047, OFF)
   \\ — toggle key audition (default on)
   Tab — open case-insensitive note keyword search panel (rows show jianpu + engine/hardware code; cursor centered; Enter jumps)
+  · Inside search panel, Tab auditions the selected code sequentially on all 18 synth engines (auto-advance every 0.75s; press Tab to skip to next); Esc closes the search window and stops audition
   = / - — increase / decrease BPM
   u / d — raise / lower current cell note octave
   Backspace — delete current cell content, keep effect
@@ -583,6 +586,7 @@ Export (F7 / Ctrl+D):
         "Help, Window Help & Troubleshooting",
         r#"Help system:
   · F12 or ? — open / close built-in detailed tutorial (these 13 pages).
+  · In Tab search panel: Tab auditions the selected code across synth engines in order; Esc closes the window.
   · Ctrl+F12 or Ctrl+? — open current-window help panel:
     lists all applicable shortcuts for the active window; type English or key keywords to filter;
     ↑↓/j/k select; Enter executes the corresponding command (if single-key executable); Esc closes.

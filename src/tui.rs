@@ -5,7 +5,7 @@ use crate::audio::AudioHandle;
 use crate::export::{save_project, write_it, write_mod, write_mp3, write_wav, write_xm};
 use crate::i18n::Lang;
 use crate::import::{import_file, supported_formats_hint, FileFormat};
-use crate::song::{note_name, Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, MAX_SECTION_ROWS, ROWS};
+use crate::song::{note_name, Cell, CellNote, Effect, Instrument, Section, Song, SynthType, ALL_SYNTHS, CHANNELS, MAX_SECTION_ROWS, ROWS};
 use crate::synth::{midi_to_freq, PlayInfo};
 use crate::shortcuts;
 use crate::theme::Theme;
@@ -25,7 +25,7 @@ use ratatui::Frame;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy)]
 struct ChannelCols {
@@ -177,6 +177,13 @@ struct PatternSearchPanel {
     selected: usize,
 }
 
+struct EngineTour {
+    row: usize,
+    ch: usize,
+    engine_idx: usize,
+    last: Instant,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct LayoutConfig {
     /// Fractions [x, y, w, h] relative to the body area for:
@@ -243,6 +250,7 @@ struct App {
     loop_record_active: bool,
     note_panel: Option<NotePanel>,
     pattern_search: Option<PatternSearchPanel>,
+    engine_tour: Option<EngineTour>,
     show_export: bool,
     export_selected: usize,
     close_prompt: Option<ClosePrompt>,
@@ -327,6 +335,7 @@ impl App {
             loop_record_active: false,
             note_panel: None,
             pattern_search: None,
+            engine_tour: None,
             show_export: false,
             export_selected: 0,
             close_prompt: None,
@@ -1717,6 +1726,7 @@ impl App {
     }
 
     fn reset_to_blank_project(&mut self) {
+        self.stop_engine_tour();
         self.audio.stop();
         let mut song = Song::new();
         song.title = "Untitled".into();
@@ -3132,6 +3142,124 @@ impl App {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
     }
 
+    fn stop_engine_tour(&mut self) {
+        if self.engine_tour.take().is_some() {
+            self.audio.preview_notes(Vec::new());
+        }
+    }
+
+    fn play_engine_tour_step(&mut self, row: usize, ch: usize, idx: usize) -> bool {
+        let pat = self.pattern_index();
+        let Some(cell) = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(row))
+            .and_then(|r| r.get(ch))
+            .copied()
+        else {
+            return false;
+        };
+        let CellNote::Note(midi) = cell.note else {
+            self.stop_engine_tour();
+            self.set_msg_bi(
+                "Current cell has no note to audition engines".into(),
+                "当前格没有音符，无法试听不同引擎".into(),
+            );
+            return false;
+        };
+        let idx = idx % ALL_SYNTHS.len();
+        let synth = ALL_SYNTHS[idx];
+        let mut inst = self.cell_preview_instrument(&cell, ch);
+        inst.synth = synth;
+        if synth == SynthType::Sample && inst.sample.is_empty() {
+            inst.sample_rate = 16_000;
+            inst.sample = (0..2048)
+                .map(|i| {
+                    let t = i as f32 / 16_000.0;
+                    (std::f32::consts::TAU * 440.0 * t).sin() * 0.7
+                })
+                .collect();
+        }
+        self.audio
+            .preview_notes(vec![(ch, midi, inst, cell.effect)]);
+        let zh = self.lang.is_zh();
+        let label = synth.label_in(zh);
+        let total = ALL_SYNTHS.len();
+        let (en, zh_msg) = (
+            format!(
+                "Engine audition {}/{}: {} · CH{} row {} (Tab next · Esc close)",
+                idx + 1,
+                total,
+                label,
+                ch + 1,
+                row + 1
+            ),
+            format!(
+                "引擎试听 {}/{}：{} · CH{} 第 {} 行（Tab 下一个 · Esc 关闭）",
+                idx + 1,
+                total,
+                label,
+                ch + 1,
+                row + 1
+            ),
+        );
+        self.set_msg_bi(en, zh_msg);
+        true
+    }
+
+    fn start_or_advance_engine_tour(&mut self, row: usize, ch: usize) {
+        let next_idx = match &self.engine_tour {
+            Some(tour) if tour.row == row && tour.ch == ch => {
+                (tour.engine_idx + 1) % ALL_SYNTHS.len()
+            }
+            _ => {
+                self.stop_engine_tour();
+                0
+            }
+        };
+        if self.play_engine_tour_step(row, ch, next_idx) {
+            self.engine_tour = Some(EngineTour {
+                row,
+                ch,
+                engine_idx: next_idx,
+                last: Instant::now(),
+            });
+        }
+    }
+
+    fn advance_engine_tour(&mut self) {
+        let Some(tour) = self.engine_tour.take() else { return; };
+        let next = tour.engine_idx + 1;
+        if next >= ALL_SYNTHS.len() {
+            self.audio.preview_notes(Vec::new());
+            self.set_msg_bi(
+                "Engine audition complete (Tab to replay · Esc close)".into(),
+                "不同引擎试听完成（Tab 重新开始 · Esc 关闭）".into(),
+            );
+            return;
+        }
+        if self.play_engine_tour_step(tour.row, tour.ch, next) {
+            self.engine_tour = Some(EngineTour {
+                row: tour.row,
+                ch: tour.ch,
+                engine_idx: next,
+                last: Instant::now(),
+            });
+        }
+    }
+
+    fn tick_engine_tour(&mut self) {
+        let due = self
+            .engine_tour
+            .as_ref()
+            .map(|t| t.last.elapsed() >= Duration::from_millis(750))
+            .unwrap_or(false);
+        if due {
+            self.advance_engine_tour();
+        }
+    }
+
     fn open_pattern_search(&mut self) {
         self.pattern_search = Some(PatternSearchPanel {
             query: Vec::new(),
@@ -3205,10 +3333,20 @@ impl App {
         let query: String = panel.query.iter().collect();
         let matches = self.pattern_search_matches(&query);
         match key.code {
-            KeyCode::Esc | KeyCode::Tab => {
+            KeyCode::Esc => {
+                self.stop_engine_tour();
                 self.set_msg_bi("Search panel closed".into(), "已关闭搜索面板".into());
             }
+            KeyCode::Tab => {
+                let (row, ch) = matches
+                    .get(panel.selected)
+                    .copied()
+                    .unwrap_or((self.cursor_row, self.cursor_ch));
+                self.start_or_advance_engine_tour(row, ch);
+                self.pattern_search = Some(panel);
+            }
             KeyCode::Enter => {
+                self.stop_engine_tour();
                 if let Some((row, ch)) = matches.get(panel.selected).copied() {
                     self.cursor_row = row;
                     self.cursor_ch = ch;
@@ -3218,19 +3356,22 @@ impl App {
                         format!("已跳转到 CH{} 第 {} 行", ch + 1, row + 1),
                     );
                 }
-                // Search panel closes on Enter/Tab; after Enter user can input notes as before.
+                // Search panel closes on Enter; after Enter user can input notes as before.
             }
             KeyCode::Up => {
+                self.stop_engine_tour();
                 panel.selected = panel.selected.saturating_sub(1);
                 self.pattern_search = Some(panel);
             }
             KeyCode::Down => {
+                self.stop_engine_tour();
                 if !matches.is_empty() {
                     panel.selected = (panel.selected + 1).min(matches.len() - 1);
                 }
                 self.pattern_search = Some(panel);
             }
             KeyCode::Backspace => {
+                self.stop_engine_tour();
                 if panel.cursor > 0 {
                     panel.cursor -= 1;
                     panel.query.remove(panel.cursor);
@@ -3239,6 +3380,7 @@ impl App {
                 self.pattern_search = Some(panel);
             }
             KeyCode::Delete => {
+                self.stop_engine_tour();
                 if panel.cursor < panel.query.len() {
                     panel.query.remove(panel.cursor);
                 }
@@ -3262,12 +3404,14 @@ impl App {
                 self.pattern_search = Some(panel);
             }
             KeyCode::Char('u') | KeyCode::Char('U') if ctrl => {
+                self.stop_engine_tour();
                 panel.query.clear();
                 panel.cursor = 0;
                 panel.selected = 0;
                 self.pattern_search = Some(panel);
             }
             KeyCode::Char(c) if !ctrl && !c.is_control() => {
+                self.stop_engine_tour();
                 panel.query.insert(panel.cursor, c);
                 panel.cursor += 1;
                 panel.selected = 0;
@@ -3333,7 +3477,31 @@ impl App {
             inner.width as usize,
         );
         lines.push(Line::from(Span::styled(cur_line, theme.muted_style())));
-        let list_h = inner.height.saturating_sub(3) as usize;
+        let mut has_tour_line = false;
+        if let Some(tour) = &self.engine_tour {
+            let idx = tour.engine_idx % ALL_SYNTHS.len();
+            let label = ALL_SYNTHS[idx].label_in(self.lang.is_zh());
+            let total = ALL_SYNTHS.len();
+            let tour_line = format!(
+                " {} {}/{}: {} · {} CH{} row {} · Tab {} · Esc {}",
+                self.tr("Audition", "试听"),
+                idx + 1,
+                total,
+                label,
+                self.tr("selected", "选中"),
+                tour.ch + 1,
+                tour.row + 1,
+                self.tr("next engine", "下一个引擎"),
+                self.tr("close", "关闭")
+            );
+            lines.push(Line::from(Span::styled(
+                truncate_display(&tour_line, inner.width as usize),
+                theme.accent_style(),
+            )));
+            has_tour_line = true;
+        }
+        let header_lines = if has_tour_line { 4 } else { 3 };
+        let list_h = inner.height.saturating_sub(header_lines) as usize;
         let start = centered_list_start(selected, matches.len(), list_h);
         let width = inner.width as usize;
         for (idx, (row, ch)) in matches.iter().enumerate().skip(start).take(list_h) {
@@ -3347,8 +3515,8 @@ impl App {
         }
         lines.push(Line::from(Span::styled(
             self.tr(
-                "↑↓ select (cursor centered) · Enter jump · Tab/Esc close · case-insensitive keyword e.g. c-4/off/445",
-                "↑↓ 选择（光标保持中部）· Enter 跳转 · Tab/Esc 关闭 · 不区分大小写关键字，如 c-4/off/445",
+                "↑↓ select (centered) · Tab audition engines in order · Enter jump · Esc close · case-insensitive keyword e.g. c-4/off/445",
+                "↑↓ 选择（光标保持中部）· Tab 顺序试听不同引擎 · Enter 跳转 · Esc 关闭 · 不区分大小写关键字，如 c-4/off/445",
             ),
             theme.muted_style(),
         )));
@@ -3477,6 +3645,7 @@ impl App {
     }
 
     fn restore_snapshot(&mut self, snap: ProjectSnapshot) {
+        self.stop_engine_tour();
         self.audio.stop();
         self.song = snap.song;
         self.song.clamp();
@@ -3659,6 +3828,7 @@ impl App {
 
     fn reset_all_to_defaults(&mut self) {
         self.push_project_snapshot();
+        self.stop_engine_tour();
         self.audio.stop();
         let mut song = Song::new();
         song.title = "Untitled".into();
@@ -5621,9 +5791,9 @@ impl App {
             })
         } else if self.pattern_search.is_some() {
             Some(if zh {
-                "搜索：输入关键字 · ↑↓ 选择 · Enter 跳转 · Backspace 删除 · Esc 关闭"
+                "搜索：输入关键字 · ↑↓ 选择 · Tab 顺序试听不同引擎 · Enter 跳转 · Esc 关闭搜索窗口"
             } else {
-                "Search: type keyword · ↑↓ select · Enter jump · Backspace delete · Esc close"
+                "Search: type keyword · ↑↓ select · Tab audition engines in order · Enter jump · Esc close search window"
             })
         } else if self.show_export {
             Some(if zh {
@@ -6421,6 +6591,7 @@ pub fn run(song: Song, no_audio: bool, lang: Lang) -> Result<(), String> {
 fn event_loop(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<(), String> {
     loop {
         app.refresh_shared();
+        app.tick_engine_tour();
         terminal
             .draw(|frame| app.draw(frame))
             .map_err(|e| format!("draw failed: {e}"))?;
@@ -6842,6 +7013,56 @@ mod tests {
         assert_eq!(centered_list_start(2, 3, 10), 0);
         assert_eq!(centered_list_start(0, 0, 10), 0);
         assert_eq!(centered_list_start(3, 20, 1), 3);
+    }
+
+    #[test]
+    fn tab_search_tab_auditions_engines_in_order_and_esc_closes() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.song.patterns[0].rows[0][0].note = CellNote::Note(60);
+        app.song.patterns[0].rows[0][0].inst = Some(0);
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some(), "Tab must not close search panel");
+        let tour = app.engine_tour.as_ref().expect("engine tour active");
+        assert_eq!(tour.engine_idx, 0);
+        assert!(app.message.contains(ALL_SYNTHS[0].label_in(true)), "{}", app.message);
+        app.handle_key(key(KeyCode::Tab));
+        let tour = app.engine_tour.as_ref().expect("engine tour active");
+        assert_eq!(tour.engine_idx, 1);
+        assert!(app.message.contains(ALL_SYNTHS[1].label_in(true)), "{}", app.message);
+        // Automatic sequential advancement helper
+        app.advance_engine_tour();
+        assert_eq!(app.engine_tour.as_ref().unwrap().engine_idx, 2);
+        for _ in 0..30 {
+            if app.engine_tour.is_none() {
+                break;
+            }
+            app.advance_engine_tour();
+        }
+        assert!(app.engine_tour.is_none(), "tour should finish after all 18 engines");
+        assert!(app.pattern_search.is_some());
+        // Tab restarts tour from engine 0
+        app.handle_key(key(KeyCode::Tab));
+        assert_eq!(app.engine_tour.as_ref().unwrap().engine_idx, 0);
+        // Esc closes window and stops tour
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.pattern_search.is_none());
+        assert!(app.engine_tour.is_none());
+    }
+
+    #[test]
+    fn tab_search_engine_audition_requires_note_and_keeps_panel() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        assert!(app.engine_tour.is_none());
+        assert!(app.message.contains("没有音符"));
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.pattern_search.is_none());
     }
 
     #[test]
