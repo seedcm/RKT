@@ -3313,16 +3313,22 @@ impl App {
         let cur_jp = jianpu_cell_token(cur_cell);
         let cur_inst = self.cell_preview_instrument(&cur_cell, self.cursor_ch);
         let cur_engine = self.song.effective_engine(self.cursor_ch, cur_inst.synth);
+        let cur_note_opt = match cur_cell.note {
+            CellNote::Note(m) => Some(m),
+            _ => None,
+        };
+        let cur_hw = hardware_code(&cur_inst, cur_note_opt, cur_engine);
         let cur_code = format!("{}{}{}", cur_cell.note_text(), cur_cell.inst_text(), cur_cell.effect_text());
         let cur_line = truncate_display(
             &format!(
-                " {} CH{} row {} · {cur_code} · {} {} · {}",
+                " {} CH{} row {} · {cur_code} · {} {} · {} · {}",
                 self.tr("Current cell:", "当前格："),
                 self.cursor_ch + 1,
                 self.cursor_row + 1,
                 self.tr("JP", "简"),
                 cur_jp,
-                cur_engine.label_in(self.lang.is_zh())
+                cur_engine.label_in(self.lang.is_zh()),
+                cur_hw
             ),
             inner.width as usize,
         );
