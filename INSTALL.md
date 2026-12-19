@@ -280,15 +280,19 @@ rkt --no-audio       # 静音模式（示波器与时钟仍工作）
 rkt --load out/neon-keygen.json
 ```
 
-常用快捷键：
+常用快捷键（完整规范与已取消旧快捷键见 `HELP.md`）：
 
-- `Space`：播放 / 停止
-- `F1`：内置教程；`Ctrl+T`：完整快捷键分类总览
-- `Alt+1`…`Alt+7`：文件 / 编辑 / 章节 / 视图 / 导出 / 历史 / 帮助标签小窗
-- `Ctrl+S` / `Ctrl+O`：保存 / 打开工程
-- `Ctrl+C`：退出
+- `Space`：编曲窗口播放 / 停止（有循环段落时仅播放该段落）
+- `F12` / `?`：内置详细教程（13 页）；`Ctrl+F12` / `Ctrl+?`：当前窗口可搜索帮助面板
+- `F1` / `Ctrl+N`：新建；`F2` / `Ctrl+O`：打开；`F3` / `Ctrl+S`：保存
+- `F4` / `Ctrl+Q`：关闭项目；`F5` / `Ctrl+R`：重置默认（含主题与布局）
+- `F6` / `Ctrl+E`：重命名；`F7` / `Ctrl+D`：导出面板
+- `F8` / `Ctrl+L`：循环；`F9` / `Ctrl+K`：示波器模式；`F10` / `Ctrl+P`：全屏示波器
+- `F11` / `Ctrl+U`：语言；`Ctrl+1/2/3`：聚焦窗口；`Ctrl+8`：最大化；`Ctrl+9`：主题；`Ctrl+0`：布局调整
+- 编曲：`1-7` 简谱、`Enter` 代码面板、`Tab` 搜索、`f/g` 试听、`s` 静音、`z/t` 历史、`c/v` 复制粘贴、`x/o` 行编辑、`q/e/[/]` 章节、`8/9` 循环段落
+- `Ctrl+C`：应急退出（规范未定义，待确认，详见 HELP.md）
 
-配置保存在 `~/.config/rkt/config.json`（也兼容旧路径 `~/.config/keygen-tui/config.json`）。
+配置保存在 `~/.config/rkt/config.json`（语言 / 按键发声 / 主题），自定义窗口布局保存在 `~/.config/rkt/layout.json`（也兼容旧配置路径 `~/.config/keygen-tui/config.json`）。
 
 ---
 

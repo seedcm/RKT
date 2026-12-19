@@ -400,6 +400,8 @@ pub struct Renderer {
     pub song: Song,
     pub sample_rate: f32,
     pub loop_song: bool,
+    /// Optional pattern row loop: (order_pos, start_row, end_row inclusive).
+    pub row_loop: Option<(usize, usize, usize)>,
     order_pos: usize,
     row: usize,
     tick_in_row: u32,
@@ -422,6 +424,7 @@ impl Renderer {
             song,
             sample_rate: sample_rate.max(8000.0),
             loop_song,
+            row_loop: None,
             order_pos,
             row,
             tick_in_row: 0,
@@ -432,6 +435,10 @@ impl Renderer {
             tail_frames: 0,
             finished: false,
         }
+    }
+
+    pub fn set_row_loop(&mut self, range: Option<(usize, usize, usize)>) {
+        self.row_loop = range;
     }
 
     pub fn new_for_export(song: Song, sample_rate: f32) -> Self {
@@ -566,6 +573,22 @@ impl Renderer {
     fn advance_row(&mut self) {
         self.row += 1;
         let row_limit = self.song.section_rows_at(self.order_pos).max(1);
+        if let Some((loop_order, start, end)) = self.row_loop {
+            if self.order_pos == loop_order {
+                let end = end.min(row_limit.saturating_sub(1));
+                if self.row > end {
+                    if self.loop_song {
+                        self.row = start.min(end);
+                    } else {
+                        self.ending = true;
+                        for ch in &mut self.channels {
+                            ch.note_off();
+                        }
+                    }
+                    return;
+                }
+            }
+        }
         if self.row >= row_limit {
             self.row = 0;
             self.order_pos += 1;
@@ -969,5 +992,23 @@ mod tests {
             let peak = s.iter().fold(0.0_f32, |m, v| m.max(v.abs()));
             assert!(peak > 1e-3, "{:?} was silent (peak {peak})", synth);
         }
+    }
+
+    #[test]
+    fn renderer_honors_pattern_row_loop_range() {
+        let song = Song::new();
+        let mut r = Renderer::new(song.clone(), 44100.0, 0, 0, true);
+        r.set_row_loop(Some((0, 2, 4)));
+        r.row = 4;
+        r.advance_row();
+        assert_eq!(r.order_pos, 0);
+        assert_eq!(r.row, 2, "looped range must wrap to start row");
+        r.loop_song = false;
+        r.row = 4;
+        r.advance_row();
+        assert!(r.ending, "range ending with song loop off must stop");
+        let mut export = Renderer::new_for_export(song, 44100.0);
+        export.set_row_loop(Some((0, 1, 2)));
+        assert_eq!(export.row_loop, Some((0, 1, 2)));
     }
 }

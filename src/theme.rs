@@ -50,7 +50,68 @@ impl Theme {
         }
     }
 
+    pub fn preset_count() -> usize {
+        5
+    }
+
+    pub fn preset(id: usize) -> Self {
+        match id % Self::preset_count() {
+            1 => Theme::light(),
+            2 => Theme {
+                dark: true,
+                accent: Color::Rgb(0, 230, 118),
+                ok: Color::Rgb(105, 240, 174),
+                warn: Color::Rgb(255, 214, 0),
+                error: Color::Rgb(255, 82, 82),
+                info: Color::Rgb(130, 255, 190),
+                muted: Color::Rgb(90, 130, 110),
+                text: Color::Rgb(200, 255, 220),
+                border: Color::Rgb(35, 90, 60),
+                selected_bg: Color::Rgb(0, 80, 45),
+                selected_fg: Color::Rgb(240, 255, 245),
+            },
+            3 => Theme {
+                dark: true,
+                accent: Color::Rgb(255, 179, 0),
+                ok: Color::Rgb(174, 213, 129),
+                warn: Color::Rgb(255, 213, 79),
+                error: Color::Rgb(255, 112, 67),
+                info: Color::Rgb(255, 204, 128),
+                muted: Color::Rgb(150, 125, 90),
+                text: Color::Rgb(255, 236, 200),
+                border: Color::Rgb(110, 80, 40),
+                selected_bg: Color::Rgb(95, 60, 10),
+                selected_fg: Color::Rgb(255, 250, 235),
+            },
+            4 => Theme {
+                dark: true,
+                accent: Color::Rgb(224, 224, 224),
+                ok: Color::Rgb(240, 240, 240),
+                warn: Color::Rgb(200, 200, 200),
+                error: Color::Rgb(255, 255, 255),
+                info: Color::Rgb(190, 190, 190),
+                muted: Color::Rgb(120, 120, 120),
+                text: Color::Rgb(240, 240, 240),
+                border: Color::Rgb(80, 80, 80),
+                selected_bg: Color::Rgb(70, 70, 70),
+                selected_fg: Color::Rgb(255, 255, 255),
+            },
+            _ => Theme::dark(),
+        }
+    }
+
+    pub fn preset_name(id: usize, zh: bool) -> &'static str {
+        match id % Self::preset_count() {
+            1 => if zh { "亮色" } else { "Light" },
+            2 => if zh { "黑客绿" } else { "Hacker Green" },
+            3 => if zh { "琥珀" } else { "Amber" },
+            4 => if zh { "单色" } else { "Mono" },
+            _ => if zh { "默认深色" } else { "Default Dark" },
+        }
+    }
+
     /// Same auto rule as rtop: COLORFGBG background index below 8 means dark.
+    #[allow(dead_code)]
     pub fn auto() -> Self {
         let dark = std::env::var("COLORFGBG")
             .ok()

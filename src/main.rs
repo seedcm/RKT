@@ -43,49 +43,55 @@ OPTIONS / 选项:
     --export-all <DIR>     Export json/wav/mod/xm/it/vgm/mp3 into DIR
     -h, --help             Show this help
 
-TUI HOTKEYS / 快捷键 (one canonical key per function):
-    Space            play / stop from cursor row / 播放或停止
-    Tab              cycle Pattern/Song/History / 切换面板/历史
-    Arrows           move row / channel cursor / 移动光标
-    PgUp / PgDn      jump 16 rows / 翻 16 行
-    Home / End       first / last row / 首尾行
-    zsxdcvgbhnjm     piano notes, current octave / 当前八度
-    q2w3er5t6y7u     piano notes, one octave up / 高八度
-    1-7               jianpu notes C..B / 简谱音符
-    # / b             jianpu sharp/flat prefix before 1-7 / 简谱升降号前缀
-    0                note off (OFF) / 休止
-    Enter            audition selected cell / 试听当前格
-    Ctrl+Enter       audition whole row / 试听整行
-    Backspace        delete current note (keeps effect) / 删除当前音符
-    Delete           clear current cell / 清除当前单元格
-    f                cycle effect presets / 循环效果
-    [ / ]            previous / next instrument / 切换乐器
-    8 / 9            octave down / up / 低八度/高八度
-    Ctrl+Z / Ctrl+Y  undo / redo (synced with History) / 撤回/重做
-    Ctrl+X           clear current pattern / 清除 Pattern
-    Ctrl+N / Ctrl+D  new / duplicate pattern / 新增/复制 Pattern
-    Ctrl+← / Ctrl+→  previous / next order slot / 切换 order
-    Ctrl+T           inline full categorized shortcut panel (Esc closes) / 快捷键分类面板
-    Alt+1..Alt+6    inline File/Edit/Sect/View/Export/History panels / 内嵌分组面板
-    Ctrl+B           section manager / 章节面板
-    Alt+N / M / X    add / rename / delete section / 增改删章节
-    Alt+J            toggle piano / jianpu input / 键盘/简谱
-    Alt+P            key audition on/off (default on) / 按键发声开关
-    Alt+G            cycle global engine / 全局引擎
-    Alt+E            cycle current channel engine / 当前通道引擎
-    Alt+D            mute/unmute current channel / 关闭通道
-    Alt+T            cycle current row speed override / 当前行速度
-    Alt+8 / Alt+9    decrease / increase section rows (1..1024; >64 loops Pattern) / 当前章节行数
-    Ctrl+E           new blank project / 新建空白工程
-    Ctrl+O           open / import (JSON/MOD/XM/IT/WAV/MP3/VGM) / 打开导入
-    Ctrl+W / Ctrl+S  close project / save project JSON / 关闭/保存
-    Alt+S / R / A    save as / save+rename / save-as-rename copy / 另存等
-    F3..F8           export WAV / MOD / XM / IT / VGM / MP3 / 导出
-    F11              export every format / 导出全部
-    F9 / F10 / F12   language / scope mode / fullscreen scopes / 视图
-    History panel    Tab focus · ↑↓/PgUp/PgDn select · Enter rollback (future grayed) / 历史记录
-    F1               built-in help/tutorial panel (12 bilingual pages) / 内嵌帮助教程
-    Ctrl+C           quit / 退出
+TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: HELP.md):
+    Global / 全局:
+    Esc              close panel / cancel operations / 关闭面板·取消操作
+    F1 / Ctrl+N      new project / 新建项目
+    F2 / Ctrl+O      open / import / 打开导入
+    F3 / Ctrl+S      save / save as / 保存·另存为
+    F4 / Ctrl+Q      close project (prompt save / project history / exit confirm) / 关闭项目
+    F5 / Ctrl+R      reset project defaults (theme + layout) / 重置默认
+    F6 / Ctrl+E      rename project / 重命名项目
+    F7 / Ctrl+D      export panel JSON/WAV/MOD/XM/IT/VGM/MP3/ALL / 导出面板
+    F8 / Ctrl+L      loop playback on/off / 循环播放
+    F9 / Ctrl+K      scope mode cycle / 示波器模式
+    F10 / Ctrl+P     fullscreen scopes / 全屏示波器
+    F11 / Ctrl+U     language cycle / 语言切换
+    F12 / ?          tutorial / 教程
+    Ctrl+F12 / Ctrl+? window help search & execute / 当前窗口帮助搜索执行
+    Ctrl+1/2/3       focus Pattern / Song & Instrument / History / 聚焦窗口
+    Ctrl+8           maximize focused window / 最大化当前窗口
+    Ctrl+9           cycle theme (saved) / 切换主题并保存
+    Ctrl+0           layout edit mode (save to file) / 手动布局模式
+    h/← l/→ j/↑ k/↓  move / adjust value in other panels / 移动·调整数值
+    Ctrl+C           emergency quit (not in spec; listed in HELP.md) / 应急退出
+    Pattern / 编曲:
+    1-7              jianpu note entry / 简谱输入
+    8 / 9            record loop range start / end / 循环段落起止
+    0                OFF / 休止
+    Enter            note/effect code panel (e.g. C-404445) / 音符效果代码面板
+    \\               key audition on/off / 按键发声
+    Tab              note keyword search panel / 音符搜索面板
+    = / -            BPM + / - / BPM 增减
+    u / d            cell note octave + / - / 当前格八度
+    Backspace        delete note keep effect / 删音符保留效果
+    Del              clear cell incl effect / 清格含效果
+    x / o            delete row / insert row below / 删除行·下方插入行
+    q / e            previous / next section / 上一·下一章节
+    [ / ]            delete section / insert section after / 删除·新增章节
+    Space            play/stop (loop range aware) / 播放停止
+    f / g            audition cell / row / 试听格·行
+    s                mute/unmute channel / 通道静音
+    z / t            undo / redo history / 历史回滚·恢复
+    c / v            app clipboard copy / paste cell / 复制·粘贴格
+    , / .            section speed - / + / 章节速度
+    b                cycle channel engine + audition / 切通道引擎试听
+
+REMOVED / 已取消快捷键（完整清单与待调整项见 HELP.md）:
+    Old F1 tutorial · F3-F8/F11 per-format export · F9 lang · F10 scope · F12 fullscreen
+    Old Tab focus cycle · l loop · Ctrl+Z/Y undo/redo · Ctrl+N pattern · Ctrl+D duplicate
+    Old Ctrl+E new project · Ctrl+W close · Ctrl+B sections · Ctrl+T shortcuts · Ctrl+X clear
+    All old Alt+* shortcuts (Alt+P/J/G/E/D/T/N/M/X/1-6/8/9 ...) · keyboard piano keys · #/b prefixes
 
 SYNTH ENGINES / 合成引擎:
     Pulse, Triangle, Saw, Noise, FM 2-op, AdLib/OPL2 FM, C64 SID (pulse/saw/tri/noise),

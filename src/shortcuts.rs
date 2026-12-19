@@ -1,4 +1,5 @@
-//! Categorized keyboard shortcut reference (bilingual, one canonical key per function).
+//! Keyboard shortcut reference derived from RKT-快捷键和功能.md.
+//! Alternative keys are shown as "Key / Alt" and represented as one row.
 
 use crate::i18n::Lang;
 
@@ -11,246 +12,213 @@ pub fn groups(lang: Lang) -> Vec<Group> {
     if lang.is_zh() {
         vec![
             Group {
-                title: "全局",
+                title: "全局快捷键（忽略大小写）",
                 rows: vec![
-                    ("Space", "播放 / 停止（从当前 order 与光标行开始）"),
-                    ("Tab", "切换面板焦点：编曲 → 歌曲与乐器 → 历史记录 → 编曲"),
-                    ("l", "整曲循环 开 / 关"),
-                    ("Alt+P", "按键发声 开 / 关（默认开启；开启后输入音符与调整设置即时试听）"),
-                    ("Ctrl+Z", "撤回上一步编辑（与历史记录同步，无限步数）"),
-                    ("Ctrl+Y", "重做下一步编辑（与历史记录同步）"),
-                    ("Ctrl+C", "退出程序"),
-                    ("Esc", "关闭面板 / 退出全屏 / 停止播放"),
+                    ("Esc", "有弹出面板时关闭当前面板；无弹出面板时停止或取消当前所有操作"),
+                    ("F1 / Ctrl+N", "新建项目（恢复默认项目设置并创建新的空白工程）"),
+                    ("F2 / Ctrl+O", "打开或导入支持的文件或项目"),
+                    ("F3 / Ctrl+S", "保存或另存为当前项目"),
+                    ("F4 / Ctrl+Q", "关闭当前项目（提示是否保存）并创建新项目；有历史项目时返回历史项目；新建项目且无历史项目时询问是否退出应用"),
+                    ("F5 / Ctrl+R", "重置当前项目所有设置为默认设置（包括主题和布局设置）"),
+                    ("F6 / Ctrl+E", "重命名当前项目名称"),
+                    ("F7 / Ctrl+D", "打开导出面板（JSON/WAV/MOD(8CHN)/XM/IT/VGM/MP3/ALL）"),
+                    ("F8 / Ctrl+L", "开启或关闭循环播放功能"),
+                    ("F9 / Ctrl+K", "循环切换示波器模式"),
+                    ("F10 / Ctrl+P", "开启或关闭全屏显示示波器"),
+                    ("F11 / Ctrl+U", "循环切换系统语言（中文 / English）"),
+                    ("F12 / ?", "打开系统帮助菜单与详细教程"),
+                    ("Ctrl+F12 / Ctrl+?", "打开当前窗口帮助面板：可搜索并执行当前窗口适用的快捷键"),
+                    ("Ctrl+1", "切换到编曲窗口"),
+                    ("Ctrl+2", "切换到歌曲与乐器窗口"),
+                    ("Ctrl+3", "切换到历史记录窗口"),
+                    ("Ctrl+8", "开启或关闭最大化当前焦点窗口（最大化时隐藏其他窗口）"),
+                    ("Ctrl+9", "循环切换应用主题（保存到文件，下次启动自动读取）"),
+                    ("Ctrl+0", "手动设置窗口布局（调整各窗口位置和大小；再按保存到文件并下次启动读取）"),
+                    ("h / ←", "向左移动一格或通道；聚焦其他窗口的可调设置时降低选项值"),
+                    ("l / →", "向右移动一格或通道；聚焦其他窗口的可调设置时提高选项值"),
+                    ("j / ↑", "向上移动一格；在其他窗口选择上一项 / 上一行"),
+                    ("k / ↓", "向下移动一格；在其他窗口选择下一项 / 下一行"),
                 ],
             },
             Group {
-                title: "文件与工程",
+                title: "编曲窗口专用快捷键（忽略大小写，仅焦点在编曲窗口）",
                 rows: vec![
-                    ("Ctrl+O", "打开 / 导入支持格式（JSON/MOD/XM/IT/WAV/MP3/VGM）"),
-                    ("Ctrl+E", "新建空白工程（停止播放、清空工程并重置历史）"),
-                    ("Ctrl+W", "关闭项目（回到新建空白工程）"),
-                    ("Ctrl+S", "保存当前 JSON 工程（必要时弹出另存为）"),
-                    ("Alt+S", "另存为（原文件保留，切换到新文件）"),
-                    ("Alt+R", "保存并重命名（旧 JSON 删除并切换）"),
-                    ("Alt+A", "另存并重命名副本（保留原文件与当前路径）"),
-                    ("Enter", "路径对话框确认（Esc 取消 · Ctrl+U 清空）"),
-                ],
-            },
-            Group {
-                title: "编曲编辑（Pattern）",
-                rows: vec![
-                    ("方向键", "移动行 / 通道光标"),
-                    ("PgUp/PgDn", "向上 / 向下翻 16 行"),
-                    ("Home/End", "跳到首行 / 末行"),
-                    ("zsxdcvgbhnjm", "键盘模式：当前八度 C..B"),
-                    ("q2w3er5t6y7u", "键盘模式：高一个八度 C..B"),
-                    ("1-7", "简谱模式：当前八度 C D E F G A B；先按 # / b 再按 1-7 可输入升 / 降号（如 #1、b7）"),
-                    ("0", "写入 OFF（休止/断音）"),
-                    ("Alt+J", "切换 键盘音符 ↔ 简谱 1-7 输入"),
-                    ("f", "循环效果预设（0xy/4xy/1xx/2xx/Axy）"),
-                    ("[", "上一个乐器"),
-                    ("]", "下一个乐器"),
-                    ("8", "降低输入八度（低八度）"),
-                    ("9", "升高输入八度（高八度）"),
-                    ("Enter", "试听当前选中格的输出音频"),
-                    ("Ctrl+Enter", "试听当前整行全部通道的输出音频"),
-                    ("Backspace", "删除当前光标音符（保留效果）"),
-                    ("Delete", "清除当前光标单元格（音符 + 乐器 + 效果）"),
-                    ("Alt+T", "循环切换当前行速度覆盖（跟随章节/全局 → 1..16 ticks/行 → 跟随）"),
-                    ("Ctrl+X", "一键清除当前 Pattern 全部单元格"),
-                    ("Ctrl+N", "新增空 Pattern"),
-                    ("Ctrl+D", "复制当前 Pattern"),
-                    ("Ctrl+←", "上一个 order 槽位"),
-                    ("Ctrl+→", "下一个 order 槽位"),
-                ],
-            },
-            Group {
-                title: "章节与歌曲设置",
-                rows: vec![
-                    ("Ctrl+B", "打开章节面板（内部：↑↓ 选择 · Enter 跳转 · ←/→ 章节速度 · Alt+8/9 章节行数 · n 新增 · r 重命名 · d 删除 · Esc 关闭）"),
-                    ("Alt+N", "在当前 order 新增编曲章节"),
-                    ("Alt+M", "重命名当前 order 的章节"),
-                    ("Alt+X", "删除当前 order 的章节"),
-                    ("Alt+8", "减少当前章节行数（最短 1 行，最多 1024 行）"),
-                    ("Alt+9", "增加当前章节行数（最多 1024 行；超过 64 行循环 Pattern）"),
-                    ("Alt+G", "循环切换全局引擎（跟随乐器 / 18 种引擎）"),
-                    ("Alt+E", "循环切换当前光标通道的引擎（跟随全局 / 乐器 / 18 种引擎）"),
-                    ("Alt+D", "关闭 / 启用当前光标通道（关闭后不发声）"),
-                    ("↑↓", "歌曲与乐器面板：选择设置项"),
-                    ("←→", "调整 BPM/Speed/八度/乐器/引擎/ADSR/FM/OPL2（即时生效并试听）"),
-                    ("Home/End", "歌曲与乐器面板：首项 / 末项"),
-                ],
-            },
-            Group {
-                title: "示波器与视图",
-                rows: vec![
-                    ("F10", "示波器模式：混合 / 全部通道 / 活动通道"),
-                    ("F12", "全屏示波器（8 通道从上到下单独排列；Esc 退出）"),
-                    ("F9", "中文 / English 切换"),
-                ],
-            },
-            Group {
-                title: "导出",
-                rows: vec![
-                    ("F3", "导出 WAV（16-bit 44.1kHz 立体声）"),
-                    ("F4", "导出 8 通道 MOD（8CHN）"),
-                    ("F5", "导出 FastTracker XM"),
-                    ("F6", "导出 Impulse Tracker IT"),
-                    ("F7", "导出 VGM 芯片音乐（内嵌工程数据）"),
-                    ("F8", "导出 MP3（ffmpeg/lame）"),
-                    ("F11", "导出全部格式到 export/<slug>.*"),
-                ],
-            },
-            Group {
-                title: "历史记录（Tab 聚焦后）",
-                rows: vec![
-                    ("↑↓", "选择历史步骤（当前步骤之后已执行的操作灰色显示）"),
-                    ("PgUp/PgDn", "快速滚动历史记录"),
-                    ("Home/End", "跳到最早 / 最新历史步骤"),
-                    ("Enter", "回溯到选中的历史步骤（类似撤回；后续记录保留并灰色显示，可再次选择回溯）"),
-                ],
-            },
-            Group {
-                title: "教程与帮助",
-                rows: vec![
-                    ("F1", "打开 / 关闭内置详细教程（12 页）"),
-                    ("Alt+1", "打开「文件」内嵌快捷键分组面板"),
-                    ("Alt+2", "打开「编辑」内嵌快捷键分组面板"),
-                    ("Alt+3", "打开「章节/设置」内嵌快捷键分组面板"),
-                    ("Alt+4", "打开「视图」内嵌快捷键分组面板"),
-                    ("Alt+5", "打开「导出」内嵌快捷键分组面板"),
-                    ("Alt+6", "打开「历史」内嵌快捷键分组面板"),
-
-                    ("Ctrl+T", "打开 / 关闭内嵌快捷键分类面板（列出全部快捷键与功能说明）"),
-                    ("←/→", "教程：翻页"),
-                    ("1-9", "教程：直接跳页"),
-                    ("↑/↓", "教程 / 快捷键面板：逐行滚动"),
-                    ("PgUp/PgDn", "教程 / 快捷键面板：快速滚动"),
-                    ("Home/End", "教程 / 快捷键面板：顶部 / 底部"),
+                    ("1-7", "以简谱方式在当前选中格输入对应音符（当前八度 C D E F G A B）"),
+                    ("8", "记录循环段落起点：从当前行开始记录，移动光标选结束行后按 9；Esc 取消记录"),
+                    ("9", "记录循环段落终点，用于 Space 播放（若有循环段落仅播放循环段落；循环开关打开时循环播放）"),
+                    ("0", "写入 OFF（休止 / 断音）"),
+                    ("Enter", "打开音符 / 效果代码面板：可输入如 C-404445、G-403047 等代码，回车写入当前格"),
+                    ("\\", "按键发声 开 / 关（默认开启；输入音符与调整设置时及时试听）"),
+                    ("Tab", "打开搜索面板，按音符关键字搜索并高亮所有通道中匹配的格子；Enter 跳转，Tab/Esc 关闭（规范中 Tab 还定义了“按住显示当前格/通道详细信息”，两处定义冲突，详见 HELP.md）"),
+                    ("=", "增加 BPM"),
+                    ("-", "降低 BPM"),
+                    ("u", "增加当前格音符八度"),
+                    ("d", "降低当前格音符八度"),
+                    ("Backspace", "删除当前格的内容，保留效果"),
+                    ("Del", "删除当前格的所有内容（包括效果）"),
+                    ("x", "删除当前行，下方行上移"),
+                    ("o", "在当前格下方插入一行，光标移到新行，下方行下移"),
+                    ("q", "切换到上一章节"),
+                    ("e", "切换到下一章节"),
+                    ("[", "删除当前章节，后面章节前移"),
+                    ("]", "在当前章节后新增章节并切换，后面章节后移"),
+                    ("Space", "从当前格开始播放或停止；有循环段落时仅播放或停止循环段落；循环开关打开时循环播放记录的段落"),
+                    ("f", "试听当前选中格输出（包括效果）"),
+                    ("g", "试听当前行所有通道输出（包括效果）"),
+                    ("s", "关闭或启用当前光标通道（关闭后不发声）"),
+                    ("z", "历史记录回滚到上一步"),
+                    ("t", "历史记录恢复到下一步"),
+                    ("c", "复制当前格到应用专用剪贴板（退出应用时清空）"),
+                    ("v", "将应用剪贴板内容粘贴到当前格"),
+                    (",", "增加当前章节速度"),
+                    (".", "降低当前章节速度"),
+                    ("b", "循环切换当前通道引擎，并播放切换引擎后的音符试听"),
                 ],
             },
         ]
     } else {
         vec![
             Group {
-                title: "Global",
+                title: "Global (case-insensitive)",
                 rows: vec![
-                    ("Space", "play / stop from current order and cursor row"),
-                    ("Tab", "cycle panel focus: Pattern -> Song & Instrument -> History -> Pattern"),
-                    ("l", "toggle whole-song loop"),
-                    ("Alt+P", "key audition on / off (default on; note & setting keys play audio when on)"),
-                    ("Ctrl+Z", "undo last edit (synced with History, unlimited steps)"),
-                    ("Ctrl+Y", "redo next step (synced with History)"),
-                    ("Ctrl+C", "quit"),
-                    ("Esc", "close panel / exit fullscreen / stop playback"),
+                    ("Esc", "close active panel; otherwise stop or cancel all current operations"),
+                    ("F1 / Ctrl+N", "new project (restore default project settings and create a blank project)"),
+                    ("F2 / Ctrl+O", "open or import a supported file / project"),
+                    ("F3 / Ctrl+S", "save or save as current project"),
+                    ("F4 / Ctrl+Q", "close current project (prompt to save) and create new; return to project history if present; ask to exit on a new project with no history"),
+                    ("F5 / Ctrl+R", "reset all current project settings to defaults (including theme and layout)"),
+                    ("F6 / Ctrl+E", "rename current project"),
+                    ("F7 / Ctrl+D", "open export panel (JSON/WAV/MOD(8CHN)/XM/IT/VGM/MP3/ALL)"),
+                    ("F8 / Ctrl+L", "toggle song loop playback"),
+                    ("F9 / Ctrl+K", "cycle oscilloscope mode"),
+                    ("F10 / Ctrl+P", "toggle fullscreen oscilloscope"),
+                    ("F11 / Ctrl+U", "cycle system language (Chinese / English)"),
+                    ("F12 / ?", "open system help menu and detailed tutorial"),
+                    ("Ctrl+F12 / Ctrl+?", "open current-window help panel: search and execute applicable shortcuts"),
+                    ("Ctrl+1", "switch to Pattern window"),
+                    ("Ctrl+2", "switch to Song & Instrument window"),
+                    ("Ctrl+3", "switch to History window"),
+                    ("Ctrl+8", "toggle maximize focused window (hide other windows)"),
+                    ("Ctrl+9", "cycle application theme (saved to file; loaded on next start)"),
+                    ("Ctrl+0", "manual window layout mode (move/resize each window; press again to save and load on next start)"),
+                    ("h / ←", "move left one cell or channel; on adjustable setting outside Pattern decrease the value"),
+                    ("l / →", "move right one cell or channel; on adjustable setting outside Pattern increase the value"),
+                    ("j / ↑", "move up one row; select previous item / row in other windows"),
+                    ("k / ↓", "move down one row; select next item / row in other windows"),
                 ],
             },
             Group {
-                title: "File & Project",
+                title: "Pattern window only (case-insensitive)",
                 rows: vec![
-                    ("Ctrl+O", "open / import (JSON/MOD/XM/IT/WAV/MP3/VGM)"),
-                    ("Ctrl+E", "new blank project (stop playback, clear project and reset history)"),
-                    ("Ctrl+W", "close project (back to new empty project)"),
-                    ("Ctrl+S", "save current JSON project (prompts Save As if needed)"),
-                    ("Alt+S", "save as (keep original, switch to new file)"),
-                    ("Alt+R", "save + rename (delete old JSON and switch)"),
-                    ("Alt+A", "save as + rename copy (keep original & current path)"),
-                    ("Enter", "path dialog confirm (Esc cancel · Ctrl+U clear)"),
+                    ("1-7", "enter jianpu note on selected cell (current octave C D E F G A B)"),
+                    ("8", "record loop range start: from current row, move to end row and press 9; Esc cancels"),
+                    ("9", "record loop range end for Space playback (only loop range plays if present; loops when loop toggle is on)"),
+                    ("0", "write OFF (rest / note off)"),
+                    ("Enter", "open note / effect code panel: type codes like C-404445, G-403047 and Enter to write cell"),
+                    ("\\", "toggle key audition (default on; note & setting keys preview audio)"),
+                    ("Tab", "open search panel to find/highlight matching note cells by keyword; Enter jumps, Tab/Esc closes (the spec also defines hold-Tab detail panel; conflict documented in HELP.md)"),
+                    ("=", "increase BPM"),
+                    ("-", "decrease BPM"),
+                    ("u", "raise octave of current cell note"),
+                    ("d", "lower octave of current cell note"),
+                    ("Backspace", "delete current cell content, keep effect"),
+                    ("Del", "delete all current cell content including effect"),
+                    ("x", "delete current row, rows below shift up"),
+                    ("o", "insert blank row below current cell, move cursor to it, rows below shift down"),
+                    ("q", "switch to previous section"),
+                    ("e", "switch to next section"),
+                    ("[", "delete current section, later sections shift earlier"),
+                    ("]", "insert section after current and switch, later sections shift later"),
+                    ("Space", "play/stop from current cell; loop range only when recorded; loops recorded range when loop toggle is on"),
+                    ("f", "audition selected cell output including effect"),
+                    ("g", "audition current row all channel output including effect"),
+                    ("s", "mute / unmute current cursor channel"),
+                    ("z", "history rollback one step"),
+                    ("t", "history restore forward one step"),
+                    ("c", "copy current cell to application clipboard (cleared on exit)"),
+                    ("v", "paste application clipboard into current cell"),
+                    (",", "increase current section speed"),
+                    (".", "decrease current section speed"),
+                    ("b", "cycle current channel engine and audition the switched engine note"),
                 ],
             },
-            Group {
-                title: "Pattern Editing",
-                rows: vec![
-                    ("Arrows", "move row / channel cursor"),
-                    ("PgUp/PgDn", "jump 16 rows up / down"),
-                    ("Home/End", "first / last row"),
-                    ("zsxdcvgbhnjm", "piano mode: C..B in current octave"),
-                    ("q2w3er5t6y7u", "piano mode: C..B one octave higher"),
-                    ("1-7", "jianpu mode: C D E F G A B in current octave; prefix # / b then 1-7 for sharp/flat (e.g. #1, b7)"),
-                    ("0", "write OFF (note off/release)"),
-                    ("Alt+J", "toggle piano keys <-> jianpu 1-7"),
-                    ("f", "cycle effect presets (0xy/4xy/1xx/2xx/Axy)"),
-                    ("[", "previous instrument"),
-                    ("]", "next instrument"),
-                    ("8", "octave down (lower octave)"),
-                    ("9", "octave up (higher octave)"),
-                    ("Enter", "audition audio of the selected cell"),
-                    ("Ctrl+Enter", "audition output of every channel in current row"),
-                    ("Backspace", "delete current cursor note (keeps effect)"),
-                    ("Delete", "clear current cursor cell (note + instrument + effect)"),
-                    ("Alt+T", "cycle current row speed override (follow section/global -> 1..16 ticks/row)"),
-                    ("Ctrl+X", "one-key clear current Pattern"),
-                    ("Ctrl+N", "new empty pattern"),
-                    ("Ctrl+D", "duplicate current pattern"),
-                    ("Ctrl+←", "previous order slot"),
-                    ("Ctrl+→", "next order slot"),
-                ],
-            },
-            Group {
-                title: "Sections & Song Settings",
-                rows: vec![
-                    ("Ctrl+B", "section manager (↑↓ select · Enter jump · ←/→ section speed · Alt+8/9 section rows · n add · r rename · d delete · Esc close)"),
-                    ("Alt+N", "add section at current order"),
-                    ("Alt+M", "rename current order's section"),
-                    ("Alt+X", "delete current order's section"),
-                    ("Alt+8", "decrease current section rows (min 1, max 1024)"),
-                    ("Alt+9", "increase current section rows (max 1024; >64 loops pattern)"),
-                    ("Alt+G", "cycle global engine (follow instruments / 18 engines)"),
-                    ("Alt+E", "cycle current cursor channel's engine (follow global/instrument / 18 engines)"),
-                    ("Alt+D", "mute / unmute current cursor channel (silent when muted)"),
-                    ("↑↓", "Song & Instrument panel: select setting"),
-                    ("←→", "adjust BPM/Speed/octave/inst/synth/ADSR/FM/OPL2 (live + preview)"),
-                    ("Home/End", "Song & Instrument panel: first / last setting"),
-                ],
-            },
-            Group {
-                title: "Scope & View",
-                rows: vec![
-                    ("F10", "scope mode: Mix / All channels / Active channels"),
-                    ("F12", "fullscreen scopes (all 8 channels top-to-bottom; Esc exits)"),
-                    ("F9", "Chinese / English toggle"),
-                ],
-            },
-            Group {
-                title: "Export",
-                rows: vec![
-                    ("F3", "export WAV (16-bit 44.1kHz stereo)"),
-                    ("F4", "export 8-channel MOD (8CHN)"),
-                    ("F5", "export FastTracker XM"),
-                    ("F6", "export Impulse Tracker IT"),
-                    ("F7", "export VGM chip music (embedded project data)"),
-                    ("F8", "export MP3 (ffmpeg/lame)"),
-                    ("F11", "export every format to export/<slug>.*"),
-                ],
-            },
-            Group {
-                title: "History (after Tab focus)",
-                rows: vec![
-                    ("↑↓", "select history step (executed steps after current are shown grayed)"),
-                    ("PgUp/PgDn", "fast scroll history"),
-                    ("Home/End", "jump to oldest / newest step"),
-                    ("Enter", "roll back to selected step (later records stay grayed and selectable)"),
-                ],
-            },
-            Group {
-                title: "Tutorial & Help",
-                rows: vec![
-                    ("F1", "open / close built-in detailed tutorial (12 pages)"),
-                    ("Alt+1", "open File inline shortcut group panel"),
-                    ("Alt+2", "open Edit inline shortcut group panel"),
-                    ("Alt+3", "open Sections/Settings inline shortcut group panel"),
-                    ("Alt+4", "open View inline shortcut group panel"),
-                    ("Alt+5", "open Export inline shortcut group panel"),
-                    ("Alt+6", "open History inline shortcut group panel"),
+        ]
+    }
+}
 
-                    ("Ctrl+T", "open / close inline categorized shortcut panel (all keys + descriptions)"),
-                    ("←/→", "tutorial: page turn"),
-                    ("1-9", "tutorial: direct page jump"),
-                    ("↑/↓", "tutorial / shortcut panel: scroll by line"),
-                    ("PgUp/PgDn", "tutorial / shortcut panel: fast scroll"),
-                    ("Home/End", "tutorial / shortcut panel: top / bottom"),
-                ],
-            },
+/// Shortcuts / functions that existed before this keymap migration and were
+/// cancelled because they conflict with or are absent from the spec. Listed in
+/// help documentation for the user to review and re-enable selectively.
+pub fn canceled(lang: Lang) -> Vec<(&'static str, &'static str)> {
+    if lang.is_zh() {
+        vec![
+            ("F1（旧）", "打开教程 → 已改为 F12 / ?；F1 现为新建项目"),
+            ("Ctrl+N（旧）", "新增空 Pattern → 已取消（与新建项目 Ctrl+N 冲突）"),
+            ("Ctrl+E（旧）", "新建空白工程 → 已改为 F6 / Ctrl+E 重命名项目"),
+            ("Ctrl+D（旧）", "复制当前 Pattern → 已取消（与导出 Ctrl+D 冲突）"),
+            ("Ctrl+W", "关闭项目 → 已取消（使用 F4 / Ctrl+Q）"),
+            ("Ctrl+Z / Ctrl+Y", "撤回 / 重做 → 已取消，改用编曲窗口 z / t"),
+            ("Ctrl+B", "章节管理器面板 → 已取消（章节按键改为 q/e/[/]/,/.）"),
+            ("Ctrl+T", "内嵌快捷键分类面板 → 已取消，改用 Ctrl+F12 / Ctrl+? 搜索帮助"),
+            ("Ctrl+C（保留）", "退出程序（规范未定义；为保留应急退出暂保留，待用户确认）"),
+            ("Alt+S / Alt+R / Alt+A", "另存为 / 保存并重命名 / 另存副本 → 已取消"),
+            ("Alt+J", "切换键盘音符 / 简谱模式 → 已取消（编曲固定 1-7 简谱输入）"),
+            ("Alt+P", "按键发声开关 → 已改为编曲窗口 \\"),
+            ("Alt+G / Alt+E", "全局引擎 / 通道引擎切换 → 已取消（可在歌曲与乐器面板调整）"),
+            ("Alt+D", "通道静音 → 已改为编曲窗口 s"),
+            ("Alt+T", "行速度覆盖循环 → 已取消（可在歌曲与乐器面板调整）"),
+            ("Alt+1 … Alt+6", "快捷键分组面板 → 已取消"),
+            ("Alt+8 / Alt+9", "章节行数减少 / 增加 → 已取消（可在歌曲与乐器面板调整）"),
+            ("Alt+N / Alt+M / Alt+X", "新增 / 重命名 / 删除章节 → 已取消（使用 q/e/[/] 等）"),
+            ("F3 … F8 / F11（旧）", "各格式单独导出 / 导出全部 → 已取消，统一为 F7 / Ctrl+D 导出面板"),
+            ("F9（旧）", "语言切换 → 已改为 F11 / Ctrl+U"),
+            ("F10（旧）", "示波器模式 → 已改为 F9 / Ctrl+K"),
+            ("F12（旧）", "全屏示波器 → 已改为 F10 / Ctrl+P"),
+            ("Tab（旧）", "循环切换面板焦点 → 已取消，改用 Ctrl+1 / Ctrl+2 / Ctrl+3"),
+            ("Tab（编曲旧）", "切换焦点 / 搜索 / 按住详情存在规范冲突 → 当前实现为搜索面板，详见 HELP.md"),
+            ("方向键 + PgUp/PgDn/Home/End", "旧翻页/首尾跳转快捷键 → 已取消（规范仅定义方向键与 h/j/k/l）"),
+            ("zsxdcvgbhnjm / q2w3er5t6y7u", "键盘钢琴音符输入 → 已取消（改用 1-7 简谱输入与 Enter 代码面板）"),
+            ("# / b", "简谱升降号前缀 → 已取消（可用 Enter 代码面板输入 C#4 等）"),
+            ("Ctrl+X", "一键清除当前 Pattern → 已取消"),
+            ("Ctrl+← / Ctrl+→", "切换 order 槽位 → 已取消（使用 q/e 切换章节）"),
+            ("历史窗口 Enter 回滚", "已取消（保留 z / t 历史回滚/恢复；历史窗口仍可 Ctrl+3 聚焦与查看）"),
+            ("Ctrl+Enter", "试听当前行 → 已改为 g；音符格试听 Enter 改为 f"),
+            ("Alt+… 其他", "所有未列入新规范的 Alt 快捷键 → 已取消"),
+        ]
+    } else {
+        vec![
+            ("F1 (old)", "open tutorial -> moved to F12 / ?; F1 is now New Project"),
+            ("Ctrl+N (old)", "new empty Pattern -> removed (conflicts with New Project Ctrl+N)"),
+            ("Ctrl+E (old)", "new blank project -> now F6 / Ctrl+E renames project"),
+            ("Ctrl+D (old)", "duplicate current Pattern -> removed (conflicts with Export Ctrl+D)"),
+            ("Ctrl+W", "close project -> removed (use F4 / Ctrl+Q)"),
+            ("Ctrl+Z / Ctrl+Y", "undo / redo -> removed; use Pattern z / t"),
+            ("Ctrl+B", "section manager panel -> removed (section keys q/e/[/]/,/. now)"),
+            ("Ctrl+T", "inline categorized shortcut panel -> removed; use Ctrl+F12 / Ctrl+? search help"),
+            ("Ctrl+C (retained)", "quit (not in spec; retained as emergency quit pending user review)"),
+            ("Alt+S / Alt+R / Alt+A", "save as / save+rename / save copy -> removed"),
+            ("Alt+J", "keyboard piano / jianpu mode toggle -> removed (Pattern always 1-7 jianpu)"),
+            ("Alt+P", "key audition toggle -> moved to Pattern \\"),
+            ("Alt+G / Alt+E", "global / channel engine cycle -> removed (adjust in Song & Instrument panel)"),
+            ("Alt+D", "channel mute -> moved to Pattern s"),
+            ("Alt+T", "cycle row speed override -> removed (adjust in Song & Instrument panel)"),
+            ("Alt+1 … Alt+6", "shortcut group panels -> removed"),
+            ("Alt+8 / Alt+9", "section rows decrease / increase -> removed (adjust in Song & Instrument panel)"),
+            ("Alt+N / Alt+M / Alt+X", "add / rename / delete section -> removed (use q/e/[/] etc.)"),
+            ("F3 … F8 / F11 (old)", "per-format / all export -> removed; unified F7 / Ctrl+D export panel"),
+            ("F9 (old)", "language toggle -> now F11 / Ctrl+U"),
+            ("F10 (old)", "scope mode -> now F9 / Ctrl+K"),
+            ("F12 (old)", "fullscreen scope -> now F10 / Ctrl+P"),
+            ("Tab (old)", "cycle panel focus -> removed; use Ctrl+1 / Ctrl+2 / Ctrl+3"),
+            ("Tab (Pattern old)", "spec conflict between hold-detail and search panels -> implemented as search panel, see HELP.md"),
+            ("Arrows + PgUp/PgDn/Home/End", "old paging/jump shortcuts -> removed (spec defines arrows and h/j/k/l only)"),
+            ("zsxdcvgbhnjm / q2w3er5t6y7u", "keyboard piano note input -> removed (use 1-7 jianpu and Enter code panel)"),
+            ("# / b", "jianpu accidental prefixes -> removed (use Enter panel e.g. C#4)"),
+            ("Ctrl+X", "clear current Pattern -> removed"),
+            ("Ctrl+← / Ctrl+→", "switch order slot -> removed (use q/e section switching)"),
+            ("History Enter rollback", "removed (Pattern z / t still rollback/redo; History can be focused/viewed with Ctrl+3)"),
+            ("Ctrl+Enter", "audition row -> now g; cell audition Enter -> now f"),
+            ("Alt+… others", "all Alt shortcuts not present in the new spec -> removed"),
         ]
     }
 }
@@ -263,7 +231,7 @@ mod tests {
     fn categorized_groups_exist_in_both_languages() {
         for lang in [Lang::Zh, Lang::En] {
             let g = groups(lang);
-            assert!(g.len() >= 6);
+            assert!(g.len() >= 2);
             assert!(g.iter().all(|group| !group.title.is_empty() && !group.rows.is_empty()));
         }
     }
@@ -282,19 +250,26 @@ mod tests {
     }
 
     #[test]
-    fn shortcut_reference_has_one_canonical_key_per_function() {
+    fn spec_shortcuts_present_and_no_ctrl_shift() {
         for lang in [Lang::Zh, Lang::En] {
-            for group in groups(lang) {
-                for (key, desc) in &group.rows {
-                    assert!(!key.is_empty(), "empty key in {}", group.title);
-                    assert!(
-                        !key.contains(" / ") && !key.contains(" or "),
-                        "alternate keys should be removed: {key} -> {desc}"
-                    );
-                    assert!(!key.contains("Ctrl+Shift"), "shift aliases removed: {key}");
-                    assert!(!key.contains("Alt+K") && !key.contains("Ctrl+Q"), "alias removed: {key}");
-                }
+            let all: Vec<&str> = groups(lang)
+                .iter()
+                .flat_map(|g| g.rows.iter().map(|(k, _)| *k))
+                .collect();
+            for needed in [
+                "F1 / Ctrl+N", "F2 / Ctrl+O", "F3 / Ctrl+S", "F4 / Ctrl+Q",
+                "F5 / Ctrl+R", "F6 / Ctrl+E", "F7 / Ctrl+D", "F8 / Ctrl+L",
+                "F9 / Ctrl+K", "F10 / Ctrl+P", "F11 / Ctrl+U", "F12 / ?",
+                "Ctrl+F12 / Ctrl+?", "Ctrl+1", "Ctrl+2", "Ctrl+3",
+                "Ctrl+8", "Ctrl+9", "Ctrl+0", "h / ←", "l / →", "j / ↑", "k / ↓",
+                "1-7", "8", "9", "0", "Enter", "Tab", "\\", "=", "-", "u", "d",
+                "Backspace", "Del", "x", "o", "q", "e", "[", "]", "Space",
+                "f", "g", "s", "z", "t", "c", "v", ",", ".", "b",
+            ] {
+                assert!(all.contains(&needed), "missing spec key {needed}");
             }
+            assert!(all.iter().all(|k| !k.contains("Ctrl+Shift")));
+            assert!(!canceled(lang).is_empty());
         }
     }
 }

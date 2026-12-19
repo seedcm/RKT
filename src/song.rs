@@ -39,6 +39,7 @@ impl Default for Effect {
 }
 
 impl Effect {
+    #[allow(dead_code)]
     pub fn label(&self) -> &'static str {
         match self {
             Effect::None => "---",
@@ -61,6 +62,7 @@ impl Effect {
         }
     }
 
+    #[allow(dead_code)]
     pub fn next_preset(&self) -> Effect {
         match self {
             Effect::None => Effect::Arpeggio(0x47),
@@ -214,6 +216,7 @@ pub const ALL_SYNTHS: [SynthType; 18] = [
 ];
 
 impl SynthType {
+    #[allow(dead_code)]
     pub fn label(&self) -> &'static str {
         match self {
             SynthType::Pulse => "Pulse (PSG)",
@@ -816,6 +819,7 @@ impl Song {
         }
     }
 
+    #[allow(dead_code)]
     pub fn add_pattern(&mut self) -> Option<usize> {
         if self.patterns.len() >= MAX_PATTERNS || self.order.len() >= MAX_ORDER {
             return None;
@@ -826,6 +830,7 @@ impl Song {
         Some(idx)
     }
 
+    #[allow(dead_code)]
     pub fn duplicate_current_pattern(&mut self, pattern_idx: usize) -> Option<usize> {
         if self.patterns.len() >= MAX_PATTERNS || self.order.len() >= MAX_ORDER {
             return None;

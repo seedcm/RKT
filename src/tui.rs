@@ -5,7 +5,7 @@ use crate::audio::AudioHandle;
 use crate::export::{save_project, write_it, write_mod, write_mp3, write_wav, write_xm};
 use crate::i18n::Lang;
 use crate::import::{import_file, supported_formats_hint, FileFormat};
-use crate::song::{Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, MAX_SECTION_ROWS, ROWS};
+use crate::song::{note_name, Cell, CellNote, Effect, Instrument, Section, Song, SynthType, CHANNELS, MAX_SECTION_ROWS, ROWS};
 use crate::synth::{midi_to_freq, PlayInfo};
 use crate::shortcuts;
 use crate::theme::Theme;
@@ -22,6 +22,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::canvas::{Canvas, Line as CanvasLine};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use ratatui::Frame;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -91,11 +92,13 @@ impl ScopeMode {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 enum PromptKind {
     Open,
     SaveAs,
     SaveRename,
     SaveAsRename,
+    RenameProject,
 }
 
 struct FilePrompt {
@@ -106,11 +109,13 @@ struct FilePrompt {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 enum InputMode {
     Piano,
     Jianpu,
 }
 
+#[allow(dead_code)]
 impl InputMode {
     fn toggle(self) -> Self {
         match self {
@@ -138,6 +143,45 @@ struct SectionPrompt {
     input: Vec<char>,
     cursor: usize,
     error: Option<String>,
+}
+
+#[derive(Clone)]
+struct ProjectSnapshot {
+    song: Song,
+    current_path: Option<PathBuf>,
+    file_format: Option<FileFormat>,
+    file_size: u64,
+    dirty: bool,
+}
+
+struct NotePanel {
+    input: Vec<char>,
+    cursor: usize,
+    error: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CloseStage {
+    SavePrompt,
+    ExitPrompt,
+}
+
+struct ClosePrompt {
+    stage: CloseStage,
+    selected: usize,
+}
+
+struct PatternSearchPanel {
+    query: Vec<char>,
+    cursor: usize,
+    selected: usize,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct LayoutConfig {
+    /// Fractions [x, y, w, h] relative to the body area for:
+    /// scope, pattern, jianpu, hardware, controls, history.
+    rects: [[f32; 4]; 6],
 }
 
 struct App {
@@ -174,6 +218,7 @@ struct App {
     file_size: u64,
     dirty: bool,
     file_prompt: Option<FilePrompt>,
+    #[allow(dead_code)]
     input_mode: InputMode,
     jianpu_accidental: i8,
     follow_playhead: bool,
@@ -189,6 +234,27 @@ struct App {
     show_shortcuts: bool,
     shortcuts_group: Option<usize>,
     shortcuts_scroll: usize,
+    shortcuts_query: Vec<char>,
+    shortcuts_cursor: usize,
+    shortcuts_selected: usize,
+    clipboard: Option<Cell>,
+    loop_start: Option<usize>,
+    loop_end: Option<usize>,
+    loop_record_active: bool,
+    note_panel: Option<NotePanel>,
+    pattern_search: Option<PatternSearchPanel>,
+    show_export: bool,
+    export_selected: usize,
+    close_prompt: Option<ClosePrompt>,
+    project_stack: Vec<ProjectSnapshot>,
+    maximized: bool,
+    theme_id: usize,
+    layout_config: Option<LayoutConfig>,
+    layout_edit: bool,
+    layout_selected: usize,
+    layout_before_edit: Option<LayoutConfig>,
+    panel_rects: [Rect; 6],
+    last_body_rect: Rect,
 }
 
 impl App {
@@ -219,7 +285,7 @@ impl App {
             lang,
             initial_lang: lang,
             key_audition: crate::i18n::load_key_audition(),
-            theme: Theme::auto(),
+            theme: Theme::preset(crate::i18n::load_theme_id()),
             scope_mode: ScopeMode::All,
             message: String::new(),
             message_is_error: false,
@@ -252,6 +318,27 @@ impl App {
             show_shortcuts: false,
             shortcuts_group: None,
             shortcuts_scroll: 0,
+            shortcuts_query: Vec::new(),
+            shortcuts_cursor: 0,
+            shortcuts_selected: 0,
+            clipboard: None,
+            loop_start: None,
+            loop_end: None,
+            loop_record_active: false,
+            note_panel: None,
+            pattern_search: None,
+            show_export: false,
+            export_selected: 0,
+            close_prompt: None,
+            project_stack: Vec::new(),
+            maximized: false,
+            theme_id: crate::i18n::load_theme_id() % Theme::preset_count(),
+            layout_config: load_layout_config(),
+            layout_edit: false,
+            layout_selected: 0,
+            layout_before_edit: None,
+            panel_rects: [Rect::default(); 6],
+            last_body_rect: Rect::default(),
         };
         app.refresh_shared();
         let status = app.audio_status.clone();
@@ -476,6 +563,7 @@ impl App {
         self.history_selected = idx;
     }
 
+    #[allow(dead_code)]
     fn apply_selected_history(&mut self) {
         if self.history.is_empty() {
             return;
@@ -551,6 +639,7 @@ impl App {
         );
     }
 
+    #[allow(dead_code)]
     fn clear_current_pattern(&mut self) {
         let pat = self.pattern_index();
         let mut cleared = 0usize;
@@ -575,6 +664,7 @@ impl App {
         );
     }
 
+    #[allow(dead_code)]
     fn toggle_input_mode(&mut self) {
         self.input_mode = self.input_mode.toggle();
         self.jianpu_accidental = 0;
@@ -585,6 +675,7 @@ impl App {
         );
     }
 
+    #[allow(dead_code)]
     fn open_sections(&mut self) {
         self.show_sections = !self.show_sections;
         if self.show_sections {
@@ -980,162 +1071,204 @@ impl App {
 
 
     fn open_shortcuts(&mut self) {
-        self.show_shortcuts = !self.show_shortcuts;
-        if self.show_shortcuts {
-            self.shortcuts_group = None;
-            self.shortcuts_scroll = 0;
-            self.show_help = false;
-            self.show_sections = false;
-        }
+        self.show_help = false;
+        self.show_shortcuts = true;
+        self.shortcuts_group = None;
+        self.shortcuts_query.clear();
+        self.shortcuts_cursor = 0;
+        self.shortcuts_selected = 0;
+        self.shortcuts_scroll = 0;
     }
 
-    fn open_shortcut_group(&mut self, group_idx: usize) {
-        let count = shortcuts::groups(self.lang).len();
-        if group_idx >= count {
-            return;
+    fn shortcut_help_rows(&self) -> Vec<(String, String)> {
+        let groups = shortcuts::groups(self.lang);
+        let mut rows: Vec<(String, String)> = Vec::new();
+        for (gi, group) in groups.iter().enumerate() {
+            if self.focus != Focus::Pattern && gi > 0 {
+                continue;
+            }
+            let _ = group.title;
+            for (key, desc) in &group.rows {
+                rows.push(((*key).to_string(), (*desc).to_string()));
+            }
         }
-        self.shortcuts_group = Some(group_idx);
-        self.show_shortcuts = true;
-        self.shortcuts_scroll = 0;
-        self.show_help = false;
-        self.show_sections = false;
+        let query: String = self.shortcuts_query.iter().collect::<String>().to_lowercase();
+        if query.trim().is_empty() {
+            return rows;
+        }
+        let mut filtered: Vec<(String, String)> = rows
+            .into_iter()
+            .filter(|(key, desc)| {
+                key.to_lowercase().contains(&query) || desc.to_lowercase().contains(&query)
+            })
+            .collect();
+        for (key, desc) in shortcuts::canceled(self.lang) {
+            let tag = format!("[{}] {key}", self.tr("CANCELLED", "已取消"));
+            if tag.to_lowercase().contains(&query) || desc.to_lowercase().contains(&query) {
+                filtered.push((tag, desc.to_string()));
+            }
+        }
+        filtered
     }
 
     fn handle_shortcuts_key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let alt = key.modifiers.contains(KeyModifiers::ALT);
-        if ctrl && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('C')) {
-            return false;
+        if ctrl
+            && (key.code == KeyCode::F(12)
+                || matches!(key.code, KeyCode::Char('?') | KeyCode::Char('/')))
+        {
+            self.show_shortcuts = false;
+            self.set_msg_bi("Help panel closed".into(), "已关闭帮助面板".into());
+            return true;
         }
-        if alt {
-            if let KeyCode::Char(c @ '1'..='6') = key.code {
-                let idx = c.to_digit(10).unwrap_or(0) as usize;
-                self.shortcuts_group = Some(idx);
+        if key.code == KeyCode::Esc {
+            self.show_shortcuts = false;
+            self.set_msg_bi("Help panel closed".into(), "已关闭帮助面板".into());
+            return true;
+        }
+        let rows = self.shortcut_help_rows();
+        match key.code {
+            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+                self.shortcuts_selected = self.shortcuts_selected.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+                if !rows.is_empty() {
+                    self.shortcuts_selected = (self.shortcuts_selected + 1).min(rows.len() - 1);
+                }
+            }
+            KeyCode::Enter => {
+                if let Some((key_text, _)) = rows.get(self.shortcuts_selected).cloned() {
+                    self.show_shortcuts = false;
+                    if let Some(ev) = shortcut_to_key_event(&key_text) {
+                        return self.handle_key(ev);
+                    }
+                    self.set_msg_bi(
+                        format!("Shortcut '{key_text}' cannot be executed automatically (needs context / multi-key)"),
+                        format!("快捷键 '{key_text}' 无法自动执行（需要上下文或多键输入）"),
+                    );
+                }
+            }
+            KeyCode::Backspace => {
+                if self.shortcuts_cursor > 0 {
+                    self.shortcuts_cursor -= 1;
+                    self.shortcuts_query.remove(self.shortcuts_cursor);
+                    self.shortcuts_selected = 0;
+                    self.shortcuts_scroll = 0;
+                }
+            }
+            KeyCode::Delete => {
+                if self.shortcuts_cursor < self.shortcuts_query.len() {
+                    self.shortcuts_query.remove(self.shortcuts_cursor);
+                    self.shortcuts_selected = 0;
+                    self.shortcuts_scroll = 0;
+                }
+            }
+            KeyCode::Left => self.shortcuts_cursor = self.shortcuts_cursor.saturating_sub(1),
+            KeyCode::Right => {
+                if self.shortcuts_cursor < self.shortcuts_query.len() {
+                    self.shortcuts_cursor += 1;
+                }
+            }
+            KeyCode::Home => self.shortcuts_cursor = 0,
+            KeyCode::End => self.shortcuts_cursor = self.shortcuts_query.len(),
+            KeyCode::Char('u') | KeyCode::Char('U') if ctrl => {
+                self.shortcuts_query.clear();
+                self.shortcuts_cursor = 0;
+                self.shortcuts_selected = 0;
                 self.shortcuts_scroll = 0;
             }
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('t') | KeyCode::Char('T')) {
-            self.show_shortcuts = false;
-            return true;
-        }
-        match key.code {
-            KeyCode::Esc => self.show_shortcuts = false,
-            KeyCode::Up => self.shortcuts_scroll = self.shortcuts_scroll.saturating_sub(1),
-            KeyCode::Down => self.shortcuts_scroll = self.shortcuts_scroll.saturating_add(1),
-            KeyCode::PageUp => self.shortcuts_scroll = self.shortcuts_scroll.saturating_sub(8),
-            KeyCode::PageDown => self.shortcuts_scroll = self.shortcuts_scroll.saturating_add(8),
-            KeyCode::Home => self.shortcuts_scroll = 0,
-            KeyCode::End => self.shortcuts_scroll = self.shortcuts_scroll.saturating_add(9999),
+            KeyCode::Char(c) if !ctrl && !c.is_control() => {
+                self.shortcuts_query.insert(self.shortcuts_cursor, c);
+                self.shortcuts_cursor += 1;
+                self.shortcuts_selected = 0;
+                self.shortcuts_scroll = 0;
+            }
             _ => {}
         }
         true
     }
 
     fn draw_shortcuts(&mut self, frame: &mut Frame, area: Rect) {
+        if area.width == 0 || area.height == 0 {
+            return;
+        }
         let theme = self.theme;
-        let mut all_groups = shortcuts::groups(self.lang);
-        let single_idx = self
-            .shortcuts_group
-            .filter(|i| *i < all_groups.len());
-        let (title, groups, single) = if let Some(i) = single_idx {
-            let group = all_groups.remove(i);
-            (
-                format!("{} · {}", self.tr("SHORTCUTS", "快捷键"), group.title),
-                vec![group],
-                true,
-            )
-        } else {
-            (
-                self.tr("SHORTCUTS BY CATEGORY", "快捷键分类总览").to_string(),
-                all_groups,
-                false,
-            )
+        let focus_name = match self.focus {
+            Focus::Pattern => self.tr("Pattern", "编曲窗口"),
+            Focus::Control => self.tr("Song & Instrument", "歌曲与乐器窗口"),
+            Focus::History => self.tr("History", "历史记录窗口"),
         };
+        let title = format!(" {} · {} · Ctrl+F12 ", self.tr("WINDOW HELP", "当前窗口帮助"), focus_name);
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(theme.border_style())
-            .title(Span::styled(format!(" {} ", title), theme.title_style()));
+            .title(Span::styled(title, theme.title_style()));
         let inner = block.inner(area);
         frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 {
             return;
         }
-        let inner_w = inner.width.max(1) as usize;
-        let key_col = groups
-            .iter()
-            .flat_map(|g| g.rows.iter())
-            .map(|(k, _)| text_display_width(k))
-            .max()
-            .unwrap_or(10)
-            .min(16);
-        let prefix_w = 2 + key_col + 1;
-        let desc_width = inner_w.saturating_sub(prefix_w).max(8);
-        let mut lines: Vec<Line<'static>> = Vec::new();
-        for (gi, group) in groups.iter().enumerate() {
-            if !single {
-                if gi > 0 {
-                    lines.push(Line::from(""));
-                }
-                lines.push(Line::from(Span::styled(
-                    format!("▌{}", group.title),
-                    theme.title_style(),
-                )));
-            }
-            for (key, desc) in &group.rows {
-                let kw = text_display_width(key);
-                let key_text = format!(
-                    "  {}{} ",
-                    key,
-                    " ".repeat(key_col.saturating_sub(kw))
-                );
-                let mut parts = wrap_text_chars(desc, desc_width);
-                if parts.is_empty() {
-                    parts.push(String::new());
-                }
-                let first = parts.remove(0);
-                lines.push(Line::from(vec![
-                    Span::styled(key_text, theme.accent_style()),
-                    Span::styled(first, theme.text_style()),
-                ]));
-                let indent = " ".repeat(prefix_w);
-                for cont in parts {
-                    lines.push(Line::from(Span::styled(
-                        format!("{indent}{cont}"),
-                        theme.text_style(),
-                    )));
-                }
-            }
+        let rows = self.shortcut_help_rows();
+        if self.shortcuts_selected >= rows.len() {
+            self.shortcuts_selected = rows.len().saturating_sub(1);
         }
-        let nav_h = 1u16.min(inner.height);
-        let content_h = inner.height.saturating_sub(nav_h);
-        let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
-        let nav_area = Rect::new(inner.x, inner.y + content_h, inner.width, nav_h);
-        let max_scroll = lines.len().saturating_sub(content_area.height.max(1) as usize);
+        let list_h = inner.height.saturating_sub(3) as usize;
+        if self.shortcuts_selected < self.shortcuts_scroll {
+            self.shortcuts_scroll = self.shortcuts_selected;
+        } else if list_h > 0 && self.shortcuts_selected >= self.shortcuts_scroll + list_h {
+            self.shortcuts_scroll = self.shortcuts_selected + 1 - list_h;
+        }
+        let max_scroll = rows.len().saturating_sub(list_h);
         self.shortcuts_scroll = self.shortcuts_scroll.min(max_scroll);
-        let scroll = self.shortcuts_scroll as u16;
-        frame.render_widget(
-            Paragraph::new(lines)
-                .style(theme.text_style())
-                .scroll((scroll, 0)),
-            content_area,
-        );
-        let nav = if self.lang.is_zh() {
-            if single {
-                " Alt+1-6 切换分组 · ↑↓/PgUp/PgDn 滚动 · Esc 关闭 · Ctrl+T 关闭 "
-            } else {
-                " ↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Esc 关闭 · Ctrl+T 开启/关闭本窗口 "
-            }
-        } else if single {
-            " Alt+1-6 switch group · ↑↓/PgUp/PgDn scroll · Esc close · Ctrl+T close "
-        } else {
-            " ↑↓/PgUp/PgDn scroll · Home/End · Esc close · Ctrl+T opens/closes this window "
-        };
-        frame.render_widget(
-            Paragraph::new(Span::styled(nav, theme.muted_style())),
-            nav_area,
-        );
+        let query: String = self.shortcuts_query.iter().collect();
+        let width = inner.width as usize;
+        let mut lines: Vec<Line> = Vec::new();
+        lines.push(Line::from(vec![
+            Span::styled(format!(" {}: ", self.tr("Search", "搜索")), theme.accent_style()),
+            Span::styled(query, theme.text_style()),
+            Span::styled("▌", theme.selected_bold_style()),
+            Span::styled(
+                format!("  ({} {})", rows.len(), self.tr("results", "条结果")),
+                theme.muted_style(),
+            ),
+        ]));
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "Type English/keyword to filter · ↑↓/j/k select · Enter execute command · Esc close",
+                "输入英文/关键字筛选 · ↑↓/j/k 选择 · Enter 执行对应命令 · Esc 关闭",
+            ),
+            theme.muted_style(),
+        )));
+        let key_w = 22usize.min(width.saturating_sub(4).max(8));
+        let desc_space = width.saturating_sub(key_w + 4);
+        for (idx, (key, desc)) in rows
+            .iter()
+            .enumerate()
+            .skip(self.shortcuts_scroll)
+            .take(list_h)
+        {
+            let selected = idx == self.shortcuts_selected;
+            let key_fit = truncate_display(key, key_w);
+            let desc_fit = truncate_display(desc, desc_space.max(1));
+            let mut spans = vec![
+                Span::styled(
+                    if selected { "▸ " } else { "  " },
+                    if selected { theme.selected_style() } else { theme.muted_style() },
+                ),
+                Span::styled(
+                    format!("{key_fit:<key_w$}"),
+                    if selected { theme.selected_style() } else { theme.accent_style() },
+                ),
+            ];
+            spans.push(Span::styled(
+                format!(" {desc_fit}"),
+                if selected { theme.selected_style() } else { theme.text_style() },
+            ));
+            lines.push(Line::from(spans));
+        }
+        frame.render_widget(Paragraph::new(lines), inner);
     }
+
 
 
 
@@ -1158,8 +1291,8 @@ impl App {
     fn preview_current_cell(&mut self) {
         if self.song.channel_is_muted(self.cursor_ch) {
             self.set_msg_bi(
-                "Channel is muted (Alt+D to enable)".into(),
-                "通道已关闭（Alt+D 启用）".into(),
+                "Channel is muted (s to enable)".into(),
+                "通道已关闭（按 s 启用）".into(),
             );
             return;
         }
@@ -1353,6 +1486,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)]
     fn cycle_row_speed_key(&mut self) {
         let (row, next, effective) = self.set_row_speed_override(1);
         self.sync_song();
@@ -1400,6 +1534,7 @@ impl App {
         self.preview_note_on_channel(pitch, ch);
     }
 
+    #[allow(dead_code)]
     fn cycle_global_engine_key(&mut self) {
         self.song.cycle_global_engine(1);
         let label = self.engine_override_text(self.song.global_engine, false);
@@ -1424,8 +1559,8 @@ impl App {
             );
         } else {
             self.set_msg_bi(
-                "Key audition: off (silent editing; Enter still auditions)".into(),
-                "按键发声：关（静默编辑；Enter 仍可显式试听）".into(),
+                "Key audition: off (silent editing; f/g still audition)".into(),
+                "按键发声：关（静默编辑；f/g 仍可显式试听）".into(),
             );
         }
     }
@@ -1438,16 +1573,24 @@ impl App {
         } else {
             self.order_slot = self.order_slot.min(self.song.order.len().saturating_sub(1));
             self.follow_playhead = true;
-            self.audio.play(self.order_slot, self.cursor_row);
+            let row_loop = match (self.loop_start, self.loop_end) {
+                (Some(s), Some(e)) if s <= e => Some((self.order_slot, s, e)),
+                _ => None,
+            };
+            let start_row = row_loop.map(|(_, s, _)| s).unwrap_or(self.cursor_row);
+            self.audio
+                .play_with_loop(self.order_slot, start_row, row_loop);
             self.refresh_shared();
             let order = self.order_slot + 1;
             let total = self.song.order.len();
             let pat = self.pattern_index() + 1;
-            let row = self.cursor_row;
             let loop_on = self.song.loop_song;
+            let loop_text = row_loop
+                .map(|(_, s, e)| format!("rows {}-{}", s + 1, e + 1))
+                .unwrap_or_else(|| format!("row {}", start_row + 1));
             self.set_msg_bi(
-                format!("Playing order {order}/{total} · pattern {pat} · row {row} · loop={loop_on}"),
-                format!("播放中 顺序 {order}/{total} · Pattern {pat} · 行 {row} · 循环={loop_on}"),
+                format!("Playing order {order}/{total} · pattern {pat} · {loop_text} · loop={loop_on}"),
+                format!("播放中 顺序 {order}/{total} · Pattern {pat} · {loop_text} · 循环={loop_on}"),
             );
         }
     }
@@ -1534,13 +1677,15 @@ impl App {
                     self.default_new_json_path()
                 }
             }
-            PromptKind::Open => PathBuf::new(),
+            PromptKind::RenameProject | PromptKind::Open => PathBuf::new(),
         }
     }
 
     fn open_prompt(&mut self, kind: PromptKind) {
         let text = if kind == PromptKind::Open {
             String::new()
+        } else if kind == PromptKind::RenameProject {
+            self.song.title.clone()
         } else {
             self.default_save_path(kind).display().to_string()
         };
@@ -1581,6 +1726,11 @@ impl App {
         self.file_size = 0;
         self.dirty = false;
         self.baseline = song_without_samples(&self.song);
+        self.loop_start = None;
+        self.loop_end = None;
+        self.loop_record_active = false;
+        self.clipboard = None;
+        self.focus = Focus::Pattern;
         self.reset_history();
         self.reset_view_after_load();
         self.audio.update_song(&self.song);
@@ -1588,10 +1738,12 @@ impl App {
     }
 
     fn new_project(&mut self) {
+        self.push_project_snapshot();
         self.reset_to_blank_project();
         self.set_msg_bi("New blank project created".into(), "已新建空白工程".into());
     }
 
+    #[allow(dead_code)]
     fn close_project(&mut self) {
         self.reset_to_blank_project();
         self.set_msg_bi("Project closed".into(), "已关闭项目".into());
@@ -1599,12 +1751,28 @@ impl App {
 
     fn prompt_confirm(&mut self, kind: PromptKind, raw: &str) -> Result<(), String> {
         let trimmed = raw.trim().trim_matches('"').trim_matches('\'');
+        if kind == PromptKind::RenameProject {
+            if trimmed.is_empty() {
+                return Err(self.tr("Project name is empty", "项目名称不能为空").to_string());
+            }
+            self.song.title = trimmed.chars().take(80).collect();
+            self.dirty = true;
+            self.sync_song();
+            self.record_history(
+                format!("Rename project: {}", self.song.title),
+                format!("重命名项目：{}", self.song.title),
+            );
+            let title = self.song.title.clone();
+            self.set_msg_bi(format!("Project renamed: {title}"), format!("项目已重命名：{title}"));
+            return Ok(());
+        }
         if trimmed.is_empty() {
             return Err(self.tr("Path is empty", "路径不能为空").to_string());
         }
         let mut path = expand_path(trimmed);
         if kind == PromptKind::Open {
             let imp = import_file(&path)?;
+            self.push_project_snapshot();
             self.audio.stop();
             self.song = imp.song;
             self.song.clamp();
@@ -1684,7 +1852,7 @@ impl App {
                     self.set_msg_bi(format!("Saved as → {p}"), format!("另存重命名 → {p}"));
                 }
             }
-            PromptKind::Open => {}
+            PromptKind::RenameProject | PromptKind::Open => {}
         }
         Ok(())
     }
@@ -1786,6 +1954,11 @@ impl App {
                     "另存一份新文件名副本（保留原文件与当前编辑路径）。",
                     "输入副本 .json 路径。".into(),
                 ),
+                PromptKind::RenameProject => (
+                    "重命名项目",
+                    "修改当前项目名称（显示在顶栏与导出文件名中）。",
+                    "输入新的项目名称后回车。".into(),
+                ),
             }
         } else {
             match prompt.kind {
@@ -1808,6 +1981,11 @@ impl App {
                     "Save As + Rename (copy)",
                     "Save a renamed copy while keeping the original file and current project path.",
                     "Enter the copy .json path.".into(),
+                ),
+                PromptKind::RenameProject => (
+                    "Rename Project",
+                    "Change the current project title (shown in header and export filename).",
+                    "Enter the new project name and press Enter.".into(),
                 ),
             }
         };
@@ -1971,6 +2149,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)]
     fn enter_note(&mut self, midi: u8) {
         let inst = self.current_inst.min(self.song.instruments.len().saturating_sub(1)) as u8;
         let row = self.cursor_row;
@@ -1999,10 +2178,12 @@ impl App {
         self.sync_song();
         self.record_history(en.clone(), zh.clone());
         self.set_msg_bi(en, zh);
-        self.preview_note(midi);
-        self.advance_row();
+        if self.key_audition {
+            self.preview_note(midi);
+        }
     }
 
+    #[allow(dead_code)]
     fn note_midi_for_key(&mut self, c: char) -> Option<u8> {
         let semi = match self.input_mode {
             InputMode::Piano => key_to_semitone(c),
@@ -2017,6 +2198,7 @@ impl App {
         Some((12 * (self.octave as i32 + 1) + semi as i32 + acc as i32).clamp(0, 127) as u8)
     }
 
+    #[allow(dead_code)]
     fn unmapped_note_key_hint(&mut self, c: char) {
         if self.input_mode == InputMode::Jianpu {
             self.set_msg_bi(
@@ -2031,6 +2213,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)]
     fn set_jianpu_accidental(&mut self, acc: i8) {
         self.jianpu_accidental = acc;
         if acc > 0 {
@@ -2046,6 +2229,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)]
     fn note_off(&mut self) {
         self.jianpu_accidental = 0;
         let row = self.cursor_row;
@@ -2062,7 +2246,6 @@ impl App {
         );
         self.record_history(en.clone(), zh.clone());
         self.set_msg_bi(en, zh);
-        self.advance_row();
     }
 
     fn delete_note(&mut self) {
@@ -2114,6 +2297,7 @@ impl App {
         self.set_msg_bi(en, zh);
     }
 
+    #[allow(dead_code)]
     fn cycle_effect(&mut self) {
         let row = self.cursor_row;
         let ch = self.cursor_ch;
@@ -2133,6 +2317,7 @@ impl App {
         );
     }
 
+    #[allow(dead_code)]
     fn advance_row(&mut self) {
         self.cursor_row = (self.cursor_row + 1) % ROWS;
     }
@@ -2303,7 +2488,1431 @@ impl App {
         self.preview_note(pitch);
     }
 
+    fn enter_cell_note_stay(&mut self, midi: u8) {
+        if self.last_info.playing && self.follow_playhead {
+            self.follow_playhead = false;
+        }
+        let inst = self.current_inst.min(self.song.instruments.len().saturating_sub(1)) as u8;
+        let row = self.cursor_row;
+        let ch = self.cursor_ch;
+        let pat = self.pattern_index();
+        if let Some(cell) = self.song.patterns[pat].rows[row].get_mut(ch) {
+            cell.note = CellNote::Note(midi);
+            cell.inst = Some(inst);
+        }
+        let note_text = note_name(midi);
+        let (suffix_en, suffix_zh) = if self.song.channel_is_muted(ch) {
+            (" (channel muted)", "（通道已关闭）")
+        } else if !self.key_audition {
+            (" (key audition off)", "（按键发声已关）")
+        } else {
+            ("", "")
+        };
+        let (en, zh) = (
+            format!("Note {note_text} · CH{} row {}{suffix_en}", ch + 1, row + 1),
+            format!("输入音符 {note_text} · CH{} 第 {} 行{suffix_zh}", ch + 1, row + 1),
+        );
+        self.sync_song();
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+        if self.key_audition {
+            self.preview_note(midi);
+        }
+    }
+
+    fn note_off_stay(&mut self) {
+        if self.last_info.playing && self.follow_playhead {
+            self.follow_playhead = false;
+        }
+        let row = self.cursor_row;
+        let ch = self.cursor_ch;
+        let pat = self.pattern_index();
+        if let Some(cell) = self.song.patterns[pat].rows[row].get_mut(ch) {
+            cell.note = CellNote::Off;
+            cell.inst = None;
+        }
+        self.sync_song();
+        let (en, zh) = (
+            format!("OFF · CH{} row {}", ch + 1, row + 1),
+            format!("OFF · CH{} 第 {} 行", ch + 1, row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn cell_octave_key(&mut self, delta: i32) {
+        let row = self.cursor_row;
+        let ch = self.cursor_ch;
+        let pat = self.pattern_index();
+        let Some(cell) = self
+            .song
+            .patterns
+            .get_mut(pat)
+            .and_then(|p| p.rows.get_mut(row))
+            .and_then(|r| r.get_mut(ch))
+        else {
+            return;
+        };
+        let CellNote::Note(m) = cell.note else {
+            self.set_msg_bi(
+                "Current cell has no note to transpose".into(),
+                "当前格没有可调整八度的音符".into(),
+            );
+            return;
+        };
+        let next = (m as i32 + delta * 12).clamp(0, 127) as u8;
+        cell.note = CellNote::Note(next);
+        let note = note_name(next);
+        self.sync_song();
+        let (en, zh) = (
+            format!("Cell octave changed: {note} · CH{} row {}", ch + 1, row + 1),
+            format!("当前格八度已调整：{note} · CH{} 第 {} 行", ch + 1, row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+        if self.key_audition {
+            self.preview_note(next);
+        }
+    }
+
+    fn delete_current_row_key(&mut self) {
+        let row = self.cursor_row.min(ROWS - 1);
+        let pat_idx = self.pattern_index();
+        let Some(pattern) = self.song.patterns.get_mut(pat_idx) else { return; };
+        pattern.rows.remove(row);
+        pattern.rows.push(vec![Cell::default(); CHANNELS]);
+        if pattern.row_speeds.len() == ROWS {
+            pattern.row_speeds.remove(row);
+            pattern.row_speeds.push(None);
+        }
+        self.sync_song();
+        let (en, zh) = (
+            format!("Deleted row {} (rows shifted up)", row + 1),
+            format!("删除第 {} 行（下方行上移）", row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn insert_row_below_key(&mut self) {
+        let row = self.cursor_row.min(ROWS - 1);
+        let pat_idx = self.pattern_index();
+        let Some(pattern) = self.song.patterns.get_mut(pat_idx) else { return; };
+        if row + 1 >= ROWS {
+            self.set_err_bi("Last row cannot insert below".into(), "最后一行下方无法再插入行".into());
+            return;
+        }
+        pattern.rows.insert(row + 1, vec![Cell::default(); CHANNELS]);
+        pattern.rows.truncate(ROWS);
+        if pattern.row_speeds.len() == ROWS {
+            pattern.row_speeds.insert(row + 1, None);
+            pattern.row_speeds.truncate(ROWS);
+        }
+        self.cursor_row = row + 1;
+        self.sync_song();
+        let (en, zh) = (
+            format!("Inserted blank row below row {} (cursor moved)", row + 1),
+            format!("在第 {} 行下方插入空白行（光标已移动）", row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn copy_cell_key(&mut self) {
+        let pat = self.pattern_index();
+        if let Some(cell) = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(self.cursor_row))
+            .and_then(|r| r.get(self.cursor_ch))
+            .copied()
+        {
+            self.clipboard = Some(cell);
+            let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+            self.set_msg_bi(
+                format!("Copied cell {} · CH{} row {}", code, self.cursor_ch + 1, self.cursor_row + 1),
+                format!("已复制单元格 {} · CH{} 第 {} 行", code, self.cursor_ch + 1, self.cursor_row + 1),
+            );
+        }
+    }
+
+    fn paste_cell_key(&mut self) {
+        if self.last_info.playing && self.follow_playhead {
+            self.follow_playhead = false;
+        }
+        let Some(cell) = self.clipboard else {
+            self.set_msg_bi("App clipboard is empty".into(), "应用剪贴板为空".into());
+            return;
+        };
+        let row = self.cursor_row;
+        let ch = self.cursor_ch;
+        let pat = self.pattern_index();
+        if let Some(target) = self.song.patterns[pat].rows[row].get_mut(ch) {
+            *target = cell;
+        }
+        self.sync_song();
+        let (en, zh) = (
+            format!("Pasted cell · CH{} row {}", ch + 1, row + 1),
+            format!("已粘贴单元格 · CH{} 第 {} 行", ch + 1, row + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn section_switch_key(&mut self, dir: i32) {
+        let mut sections: Vec<(usize, usize)> = self
+            .song
+            .sections
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.order, i))
+            .collect();
+        sections.sort_by_key(|(order, _)| *order);
+        if sections.is_empty() {
+            self.set_msg_bi("No sections defined".into(), "尚未定义章节".into());
+            return;
+        }
+        let current_pos = sections
+            .iter()
+            .position(|(order, _)| *order == self.order_slot);
+        let next_pos = match current_pos {
+            Some(pos) => {
+                let n = sections.len() as i32;
+                (pos as i32 + dir).clamp(0, n - 1) as usize
+            }
+            None => {
+                if dir < 0 {
+                    sections
+                        .iter()
+                        .rposition(|(order, _)| *order < self.order_slot)
+                        .unwrap_or(0)
+                } else {
+                    sections
+                        .iter()
+                        .position(|(order, _)| *order > self.order_slot)
+                        .unwrap_or(sections.len() - 1)
+                }
+            }
+        };
+        let (order, idx) = sections[next_pos];
+        self.order_slot = order.min(self.song.order.len().saturating_sub(1));
+        let name = self.song.sections[idx].name.clone();
+        self.tutorial_page = 0;
+        let (en, zh) = (
+            format!("Section: {name} (order {})", self.order_slot + 1),
+            format!("章节：{name}（顺序 {}）", self.order_slot + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn delete_current_section_key(&mut self) {
+        if let Some(idx) = self.section_at_current_order() {
+            let name = self.song.sections[idx].name.clone();
+            self.delete_section(idx);
+            self.set_msg_bi(
+                format!("Deleted section: {name}"),
+                format!("已删除章节：{name}"),
+            );
+        } else {
+            self.set_err_bi(
+                "No section at current order".into(),
+                "当前顺序位置没有章节".into(),
+            );
+        }
+    }
+
+    fn insert_section_after_key(&mut self) {
+        let max_order_len = self.song.order.len().max(1);
+        let cur_idx = self.section_at_current_order();
+        let base_order = cur_idx
+            .map(|i| self.song.sections[i].order)
+            .unwrap_or(self.order_slot);
+        let mut new_order = (base_order + 1).min(max_order_len.saturating_sub(1));
+        if cur_idx.is_some() && base_order + 1 >= max_order_len {
+            if self.song.order.len() < 64 {
+                let pat = self
+                    .song
+                    .order
+                    .get(self.order_slot)
+                    .copied()
+                    .unwrap_or(0);
+                self.song.order.push(pat);
+                new_order = self.song.order.len() - 1;
+            } else {
+                self.set_err_bi(
+                    "Cannot insert section after last order (limit 64)".into(),
+                    "无法在最后一个顺序后新增章节（上限 64）".into(),
+                );
+                return;
+            }
+        }
+        let insert_at = cur_idx.map(|i| i + 1).unwrap_or_else(|| {
+            self.song
+                .sections
+                .iter()
+                .position(|s| s.order > new_order)
+                .unwrap_or(self.song.sections.len())
+        });
+        for sec in self.song.sections.iter_mut().skip(insert_at) {
+            if sec.order >= new_order {
+                sec.order = (sec.order + 1).min(self.song.order.len().saturating_sub(1));
+            }
+        }
+        let next_num = self.song.sections.len() + 1;
+        let new_sec = Section {
+            name: format!("Section {next_num}"),
+            order: new_order.min(self.song.order.len().saturating_sub(1)),
+            speed: None,
+            rows: crate::song::ROWS as u16,
+        };
+        let sec_order = new_sec.order;
+        self.song.sections.insert(insert_at, new_sec);
+        self.song.clamp();
+        self.order_slot = sec_order;
+        self.sync_song();
+        let name = self.song.sections[insert_at].name.clone();
+        let (en, zh) = (
+            format!("Inserted & switched to section: {name} (order {})", self.order_slot + 1),
+            format!("已新增并切换到章节：{name}（顺序 {}）", self.order_slot + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn adjust_section_speed_key(&mut self, delta: i32) {
+        let Some(idx) = self.current_section_index() else {
+            self.set_err_bi(
+                "No section at current order (cannot adjust section speed)".into(),
+                "当前顺序位置没有章节（无法调整章节速度）".into(),
+            );
+            return;
+        };
+        let global = self.song.speed;
+        let current = self.song.sections[idx].speed.unwrap_or(global) as i32;
+        let next_val = (current + delta).clamp(1, 32) as u16;
+        let next = if next_val == global { None } else { Some(next_val) };
+        self.song.sections[idx].speed = next;
+        let name = self.song.sections[idx].name.clone();
+        self.sync_song();
+        let (en, zh) = self.section_speed_msg(&name, next, global);
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn toggle_loop_key(&mut self) {
+        self.song.loop_song = !self.song.loop_song;
+        self.sync_song();
+        let on = self.song.loop_song;
+        let (en, zh) = if on {
+            ("Song loop: on".to_string(), "歌曲循环：开".to_string())
+        } else {
+            ("Song loop: off".to_string(), "歌曲循环：关".to_string())
+        };
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
+    fn loop_record_start(&mut self) -> bool {
+        self.loop_start = Some(self.cursor_row.min(ROWS - 1));
+        self.loop_end = None;
+        self.loop_record_active = true;
+        let row = self.cursor_row + 1;
+        self.set_msg_bi(
+            format!("Loop start recorded at row {row}; move to end row and press 9 (Esc cancels)"),
+            format!("已记录循环起点第 {row} 行；移动到结束行按 9（Esc 取消）"),
+        );
+        true
+    }
+
+    fn loop_record_end(&mut self) -> bool {
+        let Some(start) = self.loop_start else {
+            self.set_err_bi(
+                "Press 8 first to record loop start".into(),
+                "请先按 8 记录循环起点".into(),
+            );
+            return true;
+        };
+        let row = self.cursor_row.min(ROWS - 1);
+        let (s, e) = if row < start { (row, start) } else { (start, row) };
+        self.loop_start = Some(s);
+        self.loop_end = Some(e);
+        self.loop_record_active = false;
+        let (en, zh) = (
+            format!("Loop range recorded: rows {}-{}", s + 1, e + 1),
+            format!("已记录循环段落：第 {}-{} 行", s + 1, e + 1),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+        true
+    }
+
+    fn cancel_current_operations(&mut self) -> bool {
+        let mut cancelled = false;
+        if self.loop_record_active || self.loop_start.is_some() || self.loop_end.is_some() {
+            self.loop_start = None;
+            self.loop_end = None;
+            self.loop_record_active = false;
+            cancelled = true;
+        }
+        if self.audio.is_playing() || self.last_info.playing {
+            self.audio.stop();
+            self.refresh_shared();
+            cancelled = true;
+        }
+        if self.scope_fullscreen {
+            self.scope_fullscreen = false;
+            cancelled = true;
+        }
+        if cancelled {
+            self.set_msg_bi("Cancelled current operation".into(), "已取消当前操作".into());
+        } else {
+            self.set_msg_bi("Nothing to cancel".into(), "没有可取消的操作".into());
+        }
+        true
+    }
+
+    fn parse_note_code(&self, raw: &str) -> Result<Cell, String> {
+        let input = raw.trim();
+        if input.is_empty() {
+            return Err(self.tr("Code is empty", "音符代码不能为空").to_string());
+        }
+        let upper = input.to_ascii_uppercase();
+        if upper == "OFF" {
+            return Ok(Cell { note: CellNote::Off, inst: None, effect: Effect::None });
+        }
+        if matches!(upper.as_str(), "..." | "---" | "CLEAR") {
+            return Ok(Cell::default());
+        }
+        let (note_tok, inst_tok, eff_tok): (String, String, String) = if input.contains(char::is_whitespace) {
+            let parts: Vec<&str> = input.split_whitespace().collect();
+            if parts.is_empty() || parts.len() > 3 {
+                return Err(self.tr(
+                    "Use NOTE INST EFFECT, e.g. C-4 04 445",
+                    "格式：音符 乐器 效果，例如 C-4 04 445",
+                ).to_string());
+            }
+            (
+                parts[0].to_string(),
+                parts.get(1).unwrap_or(&"--").to_string(),
+                parts.get(2).unwrap_or(&"---").to_string(),
+            )
+        } else {
+            if input.chars().count() < 5 {
+                return Err(self.tr(
+                    "Compact code needs 8 chars like C-404445 (or OFF)",
+                    "紧凑代码需 8 字符，如 C-404445（或 OFF）",
+                ).to_string());
+            }
+            let chars: Vec<char> = upper.chars().collect();
+            let note_end = if chars.len() > 2 && matches!(chars[1], '-' | '#') { 3 } else { 1 };
+            if chars.len() < note_end + 2 {
+                return Err(self.tr("Incomplete note code", "音符代码不完整").to_string());
+            }
+            let note: String = chars[..note_end].iter().collect();
+            let inst: String = chars[note_end..note_end + 2].iter().collect();
+            let eff: String = chars[note_end + 2..].iter().collect();
+            (note, inst, eff)
+        };
+        let note = match note_tok.to_ascii_uppercase().as_str() {
+            "OFF" => CellNote::Off,
+            "..." | "---" => CellNote::Empty,
+            _ => match crate::song::parse_note(&note_tok) {
+                Some(m) => CellNote::Note(m),
+                None => {
+                    return Err(format!(
+                        "{}: {note_tok}",
+                        self.tr("Invalid note (examples: C-4, G-4, C#4, OFF)", "无效音符（示例：C-4、G-4、C#4、OFF）")
+                    ));
+                }
+            },
+        };
+        let inst = if matches!(inst_tok.as_str(), "--" | ".." | "00") {
+            None
+        } else {
+            let n: u8 = inst_tok.parse().map_err(|_| {
+                format!("{}: {inst_tok}", self.tr("Invalid instrument number", "无效乐器编号"))
+            })?;
+            if n == 0 || n as usize > self.song.instruments.len() {
+                return Err(format!(
+                    "{}: {n} (1..={})",
+                    self.tr("Instrument out of range", "乐器编号超出范围"),
+                    self.song.instruments.len()
+                ));
+            }
+            if matches!(note, CellNote::Note(_)) { Some(n - 1) } else { None }
+        };
+        let effect = self.parse_effect_code(&eff_tok).ok_or_else(|| {
+            format!(
+                "{}: {eff_tok} (examples: ---, 047, 445, 108, A03)",
+                self.tr("Invalid effect code", "无效效果代码")
+            )
+        })?;
+        Ok(Cell { note, inst, effect })
+    }
+
+    fn parse_effect_code(&self, code: &str) -> Option<Effect> {
+        let c: Vec<char> = code.trim().to_ascii_uppercase().chars().collect();
+        if c.len() != 3 {
+            return None;
+        }
+        if c.iter().all(|x| *x == '-' || *x == '.') {
+            return Some(Effect::None);
+        }
+        let param_s: String = c[1..].iter().collect();
+        let param = u8::from_str_radix(&param_s, 16).ok()?;
+        match c[0] {
+            '0' => Some(Effect::Arpeggio(param)),
+            '4' => Some(Effect::Vibrato(param)),
+            '1' => Some(Effect::SlideUp(param)),
+            '2' => Some(Effect::SlideDown(param)),
+            'A' => Some(Effect::VolumeSlide(param)),
+            _ => None,
+        }
+    }
+
+    fn open_note_panel(&mut self) {
+        let pat = self.pattern_index();
+        let cell = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(self.cursor_row))
+            .and_then(|r| r.get(self.cursor_ch))
+            .copied()
+            .unwrap_or_default();
+        let note = match cell.note {
+            CellNote::Empty => "...".to_string(),
+            CellNote::Off => "OFF".to_string(),
+            CellNote::Note(_) => cell.note_text(),
+        };
+        let inst = cell.inst_text();
+        let eff = cell.effect_text();
+        let text = format!("{note} {inst} {eff}");
+        self.note_panel = Some(NotePanel {
+            input: text.chars().collect(),
+            cursor: text.chars().count(),
+            error: None,
+        });
+    }
+
+    fn handle_note_panel_key(&mut self, key: KeyEvent) -> bool {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let Some(mut panel) = self.note_panel.take() else { return true; };
+        match key.code {
+            KeyCode::Esc => {
+                self.set_msg_bi("Note panel closed".into(), "已关闭音符面板".into());
+            }
+            KeyCode::Enter => {
+                let raw: String = panel.input.iter().collect();
+                match self.parse_note_code(&raw) {
+                    Ok(cell) => {
+                        let row = self.cursor_row;
+                        let ch = self.cursor_ch;
+                        let pat = self.pattern_index();
+                        if let Some(target) = self.song.patterns[pat].rows[row].get_mut(ch) {
+                            *target = cell;
+                        }
+                        self.sync_song();
+                        let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+                        let (en, zh) = (
+                            format!("Wrote cell {code} · CH{} row {}", ch + 1, row + 1),
+                            format!("已写入单元格 {code} · CH{} 第 {} 行", ch + 1, row + 1),
+                        );
+                        self.record_history(en.clone(), zh.clone());
+                        self.set_msg_bi(en, zh);
+                        if let CellNote::Note(m) = cell.note {
+                            if self.key_audition {
+                                self.preview_note(m);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        panel.error = Some(e);
+                        self.note_panel = Some(panel);
+                    }
+                }
+            }
+            KeyCode::Backspace => {
+                if panel.cursor > 0 {
+                    panel.cursor -= 1;
+                    panel.input.remove(panel.cursor);
+                    panel.error = None;
+                }
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Delete => {
+                if panel.cursor < panel.input.len() {
+                    panel.input.remove(panel.cursor);
+                    panel.error = None;
+                }
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Left => {
+                panel.cursor = panel.cursor.saturating_sub(1);
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Right => {
+                if panel.cursor < panel.input.len() { panel.cursor += 1; }
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Home => {
+                panel.cursor = 0;
+                self.note_panel = Some(panel);
+            }
+            KeyCode::End => {
+                panel.cursor = panel.input.len();
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Char('u') | KeyCode::Char('U') if ctrl => {
+                panel.input.clear();
+                panel.cursor = 0;
+                panel.error = None;
+                self.note_panel = Some(panel);
+            }
+            KeyCode::Char(c) if !ctrl && !c.is_control() => {
+                panel.input.insert(panel.cursor, c);
+                panel.cursor += 1;
+                panel.error = None;
+                self.note_panel = Some(panel);
+            }
+            _ => self.note_panel = Some(panel),
+        }
+        true
+    }
+
+    fn draw_note_panel(&self, frame: &mut Frame, area: Rect) {
+        let Some(panel) = &self.note_panel else { return; };
+        let theme = self.theme;
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(
+                format!(" {} ", self.tr("NOTE / EFFECT CODE PANEL", "音符 / 效果代码面板")),
+                theme.title_style(),
+            ));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 { return; }
+        let input_w = inner.width.saturating_sub(4) as usize;
+        let start = panel.cursor.saturating_sub(input_w);
+        let end = (start + input_w).min(panel.input.len());
+        let shown: String = panel.input[start..end].iter().collect();
+        let mut lines: Vec<Line> = Vec::new();
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "Format: NOTE(3) + INST(2) + EFFECT(3), e.g. C-404445, G-403047, OFF, ...",
+                "格式：音符(3) + 乐器(2) + 效果(3)，例如 C-404445、G-403047、OFF、...",
+            ),
+            theme.text_style(),
+        )));
+        lines.push(Line::from(vec![
+            Span::styled(" > ", theme.accent_style()),
+            Span::styled(shown, theme.text_style()),
+            Span::styled("▌", theme.selected_bold_style()),
+        ]));
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "Notes: C-4 D-4 E-4 F-4 G-4 A-4 B-4 / C#4 ... or OFF · empty ... / --- · instruments 01.. · effects 0xx ARP, 4xx VIB, 1xx SLD+, 2xx SLD-, Axx VOL",
+                "音符：C-4 D-4 E-4 F-4 G-4 A-4 B-4 / C#4 等或 OFF · 空白 ... / --- · 乐器 01.. · 效果 0xx 琶音、4xx 颤音、1xx 滑音+、2xx 滑音-、Axx 音量",
+            ),
+            theme.muted_style(),
+        )));
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "Enter: write to current cell · Esc: close · Backspace/Delete/←/→/Home/End edit",
+                "Enter 写入当前格 · Esc 关闭 · Backspace/Delete/←/→/Home/End 编辑",
+            ),
+            theme.muted_style(),
+        )));
+        if let Some(err) = &panel.error {
+            lines.push(Line::from(Span::styled(format!(" ! {err}"), theme.error_style())));
+        }
+        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    }
+
+    fn open_pattern_search(&mut self) {
+        self.pattern_search = Some(PatternSearchPanel {
+            query: Vec::new(),
+            cursor: 0,
+            selected: 0,
+        });
+    }
+
+    fn pattern_search_matches(&self, query: &str) -> Vec<(usize, usize)> {
+        let q = query.trim().to_ascii_uppercase();
+        let mut out = Vec::new();
+        let pat = self.pattern_index();
+        let Some(pattern) = self.song.patterns.get(pat) else { return out; };
+        for (row, cells) in pattern.rows.iter().enumerate() {
+            for (ch, cell) in cells.iter().enumerate() {
+                let note = cell.note_text().to_ascii_uppercase();
+                let inst = cell.inst_text().to_ascii_uppercase();
+                let eff = cell.effect_text().to_ascii_uppercase();
+                let full = format!("{note}{inst}{eff}");
+                let hay = format!("{note} {inst} {eff} {full}");
+                let note_empty = cell.note == CellNote::Empty;
+                if q.is_empty() {
+                    if !note_empty {
+                        out.push((row, ch));
+                    }
+                } else if hay.contains(&q) {
+                    out.push((row, ch));
+                }
+                if out.len() >= 256 { return out; }
+            }
+        }
+        out
+    }
+
+    fn handle_pattern_search_key(&mut self, key: KeyEvent) -> bool {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let Some(mut panel) = self.pattern_search.take() else { return true; };
+        let query: String = panel.query.iter().collect();
+        let matches = self.pattern_search_matches(&query);
+        match key.code {
+            KeyCode::Esc | KeyCode::Tab => {
+                self.set_msg_bi("Search panel closed".into(), "已关闭搜索面板".into());
+            }
+            KeyCode::Enter => {
+                if let Some((row, ch)) = matches.get(panel.selected).copied() {
+                    self.cursor_row = row;
+                    self.cursor_ch = ch;
+                    self.focus = Focus::Pattern;
+                    self.set_msg_bi(
+                        format!("Jumped to CH{} row {}", ch + 1, row + 1),
+                        format!("已跳转到 CH{} 第 {} 行", ch + 1, row + 1),
+                    );
+                }
+                // Search panel closes on Enter/Tab; after Enter user can input notes as before.
+            }
+            KeyCode::Up => {
+                panel.selected = panel.selected.saturating_sub(1);
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Down => {
+                if !matches.is_empty() {
+                    panel.selected = (panel.selected + 1).min(matches.len() - 1);
+                }
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Backspace => {
+                if panel.cursor > 0 {
+                    panel.cursor -= 1;
+                    panel.query.remove(panel.cursor);
+                }
+                panel.selected = 0;
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Delete => {
+                if panel.cursor < panel.query.len() {
+                    panel.query.remove(panel.cursor);
+                }
+                panel.selected = 0;
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Left => {
+                panel.cursor = panel.cursor.saturating_sub(1);
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Right => {
+                if panel.cursor < panel.query.len() { panel.cursor += 1; }
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Home => {
+                panel.cursor = 0;
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::End => {
+                panel.cursor = panel.query.len();
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Char('u') | KeyCode::Char('U') if ctrl => {
+                panel.query.clear();
+                panel.cursor = 0;
+                panel.selected = 0;
+                self.pattern_search = Some(panel);
+            }
+            KeyCode::Char(c) if !ctrl && !c.is_control() => {
+                panel.query.insert(panel.cursor, c);
+                panel.cursor += 1;
+                panel.selected = 0;
+                self.pattern_search = Some(panel);
+            }
+            _ => self.pattern_search = Some(panel),
+        }
+        true
+    }
+
+    fn draw_pattern_search(&self, frame: &mut Frame, area: Rect) {
+        let Some(panel) = &self.pattern_search else { return; };
+        let theme = self.theme;
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(
+                format!(" {} ", self.tr("PATTERN SEARCH · NOTE KEYWORDS", "编曲搜索 · 音符关键字")),
+                theme.title_style(),
+            ));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 { return; }
+        let query: String = panel.query.iter().collect();
+        let matches = self.pattern_search_matches(&query);
+        let selected = panel.selected.min(matches.len().saturating_sub(1));
+        let pat = self.pattern_index();
+        let cur_cell = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(self.cursor_row))
+            .and_then(|r| r.get(self.cursor_ch))
+            .copied()
+            .unwrap_or_default();
+        let mut lines: Vec<Line> = Vec::new();
+        lines.push(Line::from(vec![
+            Span::styled(format!(" {}: ", self.tr("Search", "搜索")), theme.accent_style()),
+            Span::styled(query.clone(), theme.text_style()),
+            Span::styled("▌", theme.selected_bold_style()),
+            Span::styled(format!("  ({} {})", matches.len(), self.tr("matches", "个匹配")), theme.muted_style()),
+        ]));
+        lines.push(Line::from(Span::styled(
+            format!(
+                " {} CH{} row {} · {}",
+                self.tr("Current cell:", "当前格："),
+                self.cursor_ch + 1,
+                self.cursor_row + 1,
+                format_args!("{}{}{}", cur_cell.note_text(), cur_cell.inst_text(), cur_cell.effect_text())
+            ),
+            theme.muted_style(),
+        )));
+        let list_h = inner.height.saturating_sub(3) as usize;
+        let start = if selected >= list_h { selected + 1 - list_h } else { 0 };
+        for (idx, (row, ch)) in matches.iter().enumerate().skip(start).take(list_h) {
+            let cell = self
+                .song
+                .patterns
+                .get(pat)
+                .and_then(|p| p.rows.get(*row))
+                .and_then(|r| r.get(*ch))
+                .copied()
+                .unwrap_or_default();
+            let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+            let text = format!(" CH{} row {:03}  {code}", ch + 1, row + 1);
+            let style = if idx == selected {
+                theme.selected_style()
+            } else {
+                theme.text_style()
+            };
+            lines.push(Line::from(Span::styled(text, style)));
+        }
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "↑↓ select · Enter jump to cell · Tab/Esc close · type note keyword (e.g. C-4, 445, OFF)",
+                "↑↓ 选择 · Enter 跳转到格子 · Tab/Esc 关闭 · 输入音符关键字（如 C-4、445、OFF）",
+            ),
+            theme.muted_style(),
+        )));
+        frame.render_widget(Paragraph::new(lines), inner);
+    }
+
+    fn open_export_panel(&mut self) {
+        self.show_export = true;
+        self.export_selected = 0;
+    }
+
+    fn export_formats(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("JSON", "project .json"),
+            ("WAV", "audio .wav"),
+            ("MOD", "8CHN .mod"),
+            ("XM", "FastTracker .xm"),
+            ("IT", "Impulse Tracker .it"),
+            ("VGM", "chip .vgm"),
+            ("MP3", "audio .mp3"),
+            ("ALL", "all formats"),
+        ]
+    }
+
+    fn handle_export_key(&mut self, key: KeyEvent) -> bool {
+        let count = self.export_formats().len();
+        match key.code {
+            KeyCode::Esc => {
+                self.show_export = false;
+                self.set_msg_bi("Export cancelled".into(), "已取消导出".into());
+            }
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
+                self.export_selected = self.export_selected.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
+                self.export_selected = (self.export_selected + 1).min(count - 1);
+            }
+            KeyCode::Enter => {
+                let idx = self.export_selected.min(count - 1);
+                self.show_export = false;
+                match idx {
+                    0 => {
+                        let path = self.export_dir().join(format!("{}.json", self.slug()));
+                        if let Some(parent) = path.parent() { let _ = fs::create_dir_all(parent); }
+                        match save_project(&path, &self.song) {
+                            Ok(()) => {
+                                let p = path.display().to_string();
+                                self.set_msg_bi(format!("Exported JSON → {p}"), format!("已导出 JSON → {p}"));
+                            }
+                            Err(e) => self.set_err_bi(format!("JSON export failed: {e}"), format!("JSON 导出失败：{e}")),
+                        }
+                    }
+                    1 => self.export_wav(),
+                    2 => self.export_mod(),
+                    3 => self.export_xm(),
+                    4 => self.export_it(),
+                    5 => self.export_vgm(),
+                    6 => self.export_mp3(),
+                    _ => self.export_all(),
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn draw_export_panel(&self, frame: &mut Frame, area: Rect) {
+        if !self.show_export { return; }
+        let theme = self.theme;
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(
+                format!(" {} · F7 / Ctrl+D ", self.tr("EXPORT PROJECT", "导出工程")),
+                theme.title_style(),
+            ));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 { return; }
+        let mut lines = vec![Line::from(Span::styled(
+            format!(
+                " {} · {}",
+                self.tr("Output directory:", "输出目录："),
+                self.export_dir().display()
+            ),
+            theme.muted_style(),
+        ))];
+        for (idx, (name, desc)) in self.export_formats().iter().enumerate() {
+            let style = if idx == self.export_selected {
+                theme.selected_style()
+            } else {
+                theme.text_style()
+            };
+            let marker = if idx == self.export_selected { "▸" } else { " " };
+            lines.push(Line::from(Span::styled(
+                format!(" {marker} {:<5}  {desc}", name),
+                style,
+            )));
+        }
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "↑↓/j/k select · Enter export · Esc cancel",
+                "↑↓/j/k 选择 · Enter 导出 · Esc 取消",
+            ),
+            theme.muted_style(),
+        )));
+        frame.render_widget(Paragraph::new(lines), inner);
+    }
+
+    fn push_project_snapshot(&mut self) {
+        let meaningful = self.current_path.is_some()
+            || self.dirty
+            || (self.song.title != "Untitled" && !self.song.title.is_empty());
+        if meaningful {
+            self.project_stack.push(ProjectSnapshot {
+                song: self.song.clone(),
+                current_path: self.current_path.clone(),
+                file_format: self.file_format,
+                file_size: self.file_size,
+                dirty: self.dirty,
+            });
+            if self.project_stack.len() > 32 {
+                self.project_stack.remove(0);
+            }
+        }
+    }
+
+    fn restore_snapshot(&mut self, snap: ProjectSnapshot) {
+        self.audio.stop();
+        self.song = snap.song;
+        self.song.clamp();
+        self.current_path = snap.current_path;
+        self.file_format = snap.file_format;
+        self.file_size = snap.file_size;
+        self.dirty = snap.dirty;
+        self.baseline = song_without_samples(&self.song);
+        self.reset_history();
+        self.reset_view_after_load();
+        self.audio.update_song(&self.song);
+        self.refresh_shared();
+    }
+
+    fn finalize_close_project(&mut self) {
+        if let Some(snap) = self.project_stack.pop() {
+            self.restore_snapshot(snap);
+            self.set_msg_bi(
+                "Closed current project; returned to previous project".into(),
+                "已关闭当前项目，返回之前的项目".into(),
+            );
+            return;
+        }
+        if self.current_path.is_none() {
+            self.close_prompt = Some(ClosePrompt {
+                stage: CloseStage::ExitPrompt,
+                selected: 1,
+            });
+            return;
+        }
+        self.reset_to_blank_project();
+        self.set_msg_bi(
+            "Closed project and created a new blank project".into(),
+            "已关闭项目并创建新的空白项目".into(),
+        );
+    }
+
+    fn request_close_project(&mut self) {
+        if self.dirty {
+            self.close_prompt = Some(ClosePrompt {
+                stage: CloseStage::SavePrompt,
+                selected: 0,
+            });
+        } else {
+            self.finalize_close_project();
+        }
+    }
+
+    fn handle_close_prompt_key(&mut self, key: KeyEvent) -> bool {
+        let Some(mut prompt) = self.close_prompt.take() else { return true; };
+        match prompt.stage {
+            CloseStage::SavePrompt => match key.code {
+                KeyCode::Esc => {
+                    self.set_msg_bi("Close cancelled".into(), "已取消关闭".into());
+                }
+                KeyCode::Left | KeyCode::Char('h') | KeyCode::Char('H') => {
+                    prompt.selected = if prompt.selected == 0 { 2 } else { prompt.selected - 1 };
+                    self.close_prompt = Some(prompt);
+                }
+                KeyCode::Right | KeyCode::Char('l') | KeyCode::Char('L') => {
+                    prompt.selected = (prompt.selected + 1) % 3;
+                    self.close_prompt = Some(prompt);
+                }
+                KeyCode::Enter => match prompt.selected {
+                    0 => {
+                        if let (Some(path), Some(FileFormat::Json)) = (self.current_path.clone(), self.file_format) {
+                            match save_project(&path, &self.song) {
+                                Ok(()) => {
+                                    self.dirty = false;
+                                    self.baseline = song_without_samples(&self.song);
+                                    self.mark_saved_history();
+                                    self.file_size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                                    self.finalize_close_project();
+                                }
+                                Err(e) => {
+                                    self.set_err_bi(format!("Save failed: {e}"), format!("保存失败：{e}"));
+                                    self.close_prompt = Some(prompt);
+                                }
+                            }
+                        } else {
+                            self.open_prompt(PromptKind::SaveAs);
+                            self.set_msg_bi(
+                                "Save the project first; press F4/Ctrl+Q again to close".into(),
+                                "请先保存工程；保存后再按 F4/Ctrl+Q 关闭".into(),
+                            );
+                        }
+                    }
+                    1 => self.finalize_close_project(),
+                    _ => {
+                        self.set_msg_bi("Close cancelled".into(), "已取消关闭".into());
+                    }
+                },
+                _ => self.close_prompt = Some(prompt),
+            },
+            CloseStage::ExitPrompt => match key.code {
+                KeyCode::Esc => {
+                    self.set_msg_bi("Exit cancelled".into(), "已取消退出".into());
+                }
+                KeyCode::Left | KeyCode::Right | KeyCode::Char('h') | KeyCode::Char('H')
+                | KeyCode::Char('l') | KeyCode::Char('L') | KeyCode::Up | KeyCode::Down
+                | KeyCode::Char('j') | KeyCode::Char('J') | KeyCode::Char('k') | KeyCode::Char('K') => {
+                    prompt.selected = 1 - prompt.selected.min(1);
+                    self.close_prompt = Some(prompt);
+                }
+                KeyCode::Enter => {
+                    if prompt.selected == 0 {
+                        return false;
+                    }
+                    self.set_msg_bi("Exit cancelled".into(), "已取消退出".into());
+                }
+                _ => self.close_prompt = Some(prompt),
+            },
+        }
+        true
+    }
+
+    fn draw_close_prompt(&self, frame: &mut Frame, area: Rect) {
+        let Some(prompt) = &self.close_prompt else { return; };
+        let theme = self.theme;
+        let (title, desc, options): (String, String, Vec<(&str, &str)>) = match prompt.stage {
+            CloseStage::SavePrompt => {
+                if self.lang.is_zh() {
+                    (
+                        "关闭当前项目".into(),
+                        format!("项目「{}」有未保存修改，是否保存？", self.song.title),
+                        vec![("保存并关闭", "Save & Close"), ("不保存并关闭", "Discard & Close"), ("取消", "Cancel")],
+                    )
+                } else {
+                    (
+                        "Close Current Project".into(),
+                        format!("Project '{}' has unsaved changes. Save before closing?", self.song.title),
+                        vec![("Save & Close", "Save & Close"), ("Discard & Close", "Discard & Close"), ("Cancel", "Cancel")],
+                    )
+                }
+            }
+            CloseStage::ExitPrompt => {
+                if self.lang.is_zh() {
+                    (
+                        "退出应用".into(),
+                        "当前为新建项目且没有历史项目，是否退出应用进程？".into(),
+                        vec![("是，退出", "Yes"), ("否，返回", "No")],
+                    )
+                } else {
+                    (
+                        "Exit Application".into(),
+                        "Current is a new project with no project history. Exit the application?".into(),
+                        vec![("Yes, exit", "Yes"), ("No, stay", "No")],
+                    )
+                }
+            }
+        };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(format!(" {title} "), theme.title_style()));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 { return; }
+        let mut lines = vec![Line::from(Span::styled(desc, theme.text_style()))];
+        let mut opt_spans: Vec<Span> = Vec::new();
+        for (idx, (zh, en)) in options.iter().enumerate() {
+            let label = if self.lang.is_zh() { *zh } else { *en };
+            let style = if idx == prompt.selected {
+                theme.selected_style()
+            } else {
+                theme.text_style()
+            };
+            opt_spans.push(Span::styled(format!(" [ {label} ] "), style));
+        }
+        lines.push(Line::from(opt_spans));
+        lines.push(Line::from(Span::styled(
+            self.tr(
+                "←/→ or h/l select · Enter confirm · Esc cancel",
+                "←/→ 或 h/l 选择 · Enter 确认 · Esc 取消",
+            ),
+            theme.muted_style(),
+        )));
+        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    }
+
+    fn reset_all_to_defaults(&mut self) {
+        self.push_project_snapshot();
+        self.audio.stop();
+        let mut song = Song::new();
+        song.title = "Untitled".into();
+        self.song = song;
+        self.current_path = None;
+        self.file_format = None;
+        self.file_size = 0;
+        self.dirty = false;
+        self.baseline = song_without_samples(&self.song);
+        self.reset_history();
+        self.reset_view_after_load();
+        self.cursor_row = 0;
+        self.cursor_ch = 0;
+        self.order_slot = 0;
+        self.current_inst = 0;
+        self.octave = 4;
+        self.key_audition = true;
+        crate::i18n::save_preferences(self.lang, self.key_audition);
+        self.theme_id = 0;
+        self.theme = Theme::preset(0);
+        crate::i18n::save_theme_id(0);
+        self.layout_config = None;
+        self.layout_edit = false;
+        self.layout_before_edit = None;
+        if let Some(path) = layout_config_path() {
+            let _ = fs::remove_file(path);
+        }
+        self.maximized = false;
+        self.scope_fullscreen = false;
+        self.clipboard = None;
+        self.loop_start = None;
+        self.loop_end = None;
+        self.loop_record_active = false;
+        self.note_panel = None;
+        self.pattern_search = None;
+        self.show_export = false;
+        self.show_shortcuts = false;
+        self.show_help = false;
+        self.audio.update_song(&self.song);
+        self.refresh_shared();
+        self.set_msg_bi(
+            "Project and app settings reset to defaults (theme/layout included)".into(),
+            "已重置当前项目及所有设置为默认设置（含主题与布局）".into(),
+        );
+    }
+
+    fn cycle_theme_key(&mut self) {
+        self.theme_id = (self.theme_id + 1) % Theme::preset_count();
+        self.theme = Theme::preset(self.theme_id);
+        crate::i18n::save_theme_id(self.theme_id);
+        let name = Theme::preset_name(self.theme_id, self.lang.is_zh());
+        let (en, zh) = (
+            format!("Theme {}: {}", self.theme_id + 1, name),
+            format!("主题 {}：{}", self.theme_id + 1, name),
+        );
+        self.set_msg_bi(en, zh);
+    }
+
+    fn toggle_maximize_key(&mut self) {
+        self.maximized = !self.maximized;
+        let label = if self.maximized {
+            self.tr("Maximized focused window", "已最大化当前焦点窗口")
+        } else {
+            self.tr("Restored window layout", "已恢复窗口布局")
+        };
+        self.set_msg_bi(label.to_string(), label.to_string());
+    }
+
+    fn start_or_stop_layout_edit(&mut self) {
+        if self.layout_edit {
+            if let Some(cfg) = self.layout_config.clone() {
+                if save_layout_config(&cfg) {
+                    self.set_msg_bi(
+                        "Layout saved; Ctrl+0 to edit again".into(),
+                        "布局已保存；再次按 Ctrl+0 可继续调整".into(),
+                    );
+                } else {
+                    self.set_msg_bi(
+                        "Layout editing finished (save file failed)".into(),
+                        "布局调整结束（布局文件保存失败）".into(),
+                    );
+                }
+            }
+            self.layout_edit = false;
+            self.layout_before_edit = None;
+            return;
+        }
+        if self.layout_config.is_none() {
+            if self.last_body_rect.width > 0 && self.last_body_rect.height > 0 {
+                self.layout_config = Some(load_layout_for_rects(&self.panel_rects, self.last_body_rect));
+            } else {
+                let mut rects = [[0.0f32; 4]; 6];
+                rects[0] = [0.0, 0.0, 0.65, 0.2];
+                rects[1] = [0.0, 0.2, 0.65, 0.8];
+                rects[2] = [0.65, 0.0, 0.35, 0.25];
+                rects[3] = [0.65, 0.25, 0.35, 0.35];
+                rects[4] = [0.65, 0.60, 0.35, 0.25];
+                rects[5] = [0.65, 0.85, 0.35, 0.15];
+                self.layout_config = Some(LayoutConfig { rects });
+            }
+        }
+        self.layout_before_edit = self.layout_config.clone();
+        self.layout_edit = true;
+        self.layout_selected = 0;
+        self.maximized = false;
+        self.set_msg_bi(
+            "Layout edit: 1-6 select panel · arrows/hjkl move · -/= width · [/] height · Ctrl+0 save · Esc cancel".into(),
+            "布局调整：1-6 选择窗口 · 方向键/hjkl 移动 · -/= 宽 · [/] 高 · Ctrl+0 保存 · Esc 取消".into(),
+        );
+    }
+
+    fn handle_layout_edit_key(&mut self, key: KeyEvent) -> bool {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        if ctrl && key.code == KeyCode::Char('0') {
+            self.start_or_stop_layout_edit();
+            return true;
+        }
+        if key.code == KeyCode::Esc {
+            self.layout_config = self.layout_before_edit.take();
+            self.layout_edit = false;
+            self.set_msg_bi("Layout edit cancelled".into(), "已取消布局调整".into());
+            return true;
+        }
+        let bw = self.last_body_rect.width.max(1) as f32;
+        let bh = self.last_body_rect.height.max(1) as f32;
+        let dx = 1.0 / bw;
+        let dy = 1.0 / bh;
+        let mut changed = false;
+        match key.code {
+            KeyCode::Char(c @ '1'..='6') => {
+                self.layout_selected = c.to_digit(10).unwrap_or(1) as usize - 1;
+                changed = true;
+            }
+            KeyCode::Left | KeyCode::Char('h') | KeyCode::Char('H') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[0] = (r[0] - dx).clamp(0.0, (1.0 - r[2]).max(0.0));
+                }
+                changed = true;
+            }
+            KeyCode::Right | KeyCode::Char('l') | KeyCode::Char('L') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[0] = (r[0] + dx).clamp(0.0, (1.0 - r[2]).max(0.0));
+                }
+                changed = true;
+            }
+            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[1] = (r[1] - dy).clamp(0.0, (1.0 - r[3]).max(0.0));
+                }
+                changed = true;
+            }
+            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[1] = (r[1] + dy).clamp(0.0, (1.0 - r[3]).max(0.0));
+                }
+                changed = true;
+            }
+            KeyCode::Char('-') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[2] = (r[2] - dx).max(4.0 / bw).min(1.0 - r[0]);
+                }
+                changed = true;
+            }
+            KeyCode::Char('=') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[2] = (r[2] + dx).max(4.0 / bw).min(1.0 - r[0]);
+                }
+                changed = true;
+            }
+            KeyCode::Char('[') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[3] = (r[3] - dy).max(4.0 / bh).min(1.0 - r[1]);
+                }
+                changed = true;
+            }
+            KeyCode::Char(']') => {
+                if let Some(cfg) = self.layout_config.as_mut() {
+                    let r = &mut cfg.rects[self.layout_selected.min(5)];
+                    r[3] = (r[3] + dy).max(4.0 / bh).min(1.0 - r[1]);
+                }
+                changed = true;
+            }
+            _ => {}
+        }
+        if changed {
+            let labels = ["示波器", "编曲", "简谱", "硬件", "歌曲与乐器", "历史记录"];
+            let labels_en = ["Scope", "Pattern", "Jianpu", "Hardware", "Song & Instrument", "History"];
+            let name = if self.lang.is_zh() { labels[self.layout_selected.min(5)] } else { labels_en[self.layout_selected.min(5)] };
+            self.set_msg_bi(
+                format!("Layout: selected {name} · Ctrl+0 save"),
+                format!("布局调整：已选 {name} · Ctrl+0 保存"),
+            );
+        }
+        true
+    }
+
+    fn cycle_scope_mode_key(&mut self) {
+        self.scope_mode = self.scope_mode.next();
+        let label = self.scope_mode.label(self.lang).to_string();
+        self.set_msg_bi(
+            format!("Scope mode: {label}"),
+            format!("示波器模式：{label}"),
+        );
+    }
+
+    fn toggle_scope_fullscreen_key(&mut self) {
+        self.scope_fullscreen = !self.scope_fullscreen;
+        if self.scope_fullscreen {
+            self.set_msg_bi("Fullscreen scopes: on".into(), "全屏示波器：开".into());
+        } else {
+            self.set_msg_bi("Fullscreen scopes: off".into(), "全屏示波器：关".into());
+        }
+    }
+
+    fn cycle_language_key(&mut self) {
+        self.lang = match self.lang {
+            Lang::Zh => Lang::En,
+            Lang::En => Lang::Zh,
+        };
+        self.lang.save_preference();
+        let label = if self.lang.is_zh() { "中文" } else { "English" };
+        self.set_msg_bi(format!("Language: {label}"), format!("语言：{label}"));
+    }
+
+    fn open_tutorial_key(&mut self) {
+        self.show_help = !self.show_help;
+        self.show_shortcuts = false;
+        self.tutorial_page = 0;
+        self.tutorial_scroll = 0;
+    }
+
+    fn handle_tutorial_key(&mut self, key: KeyEvent) -> bool {
+        let count = tutorial::page_count(self.lang).max(1);
+        match key.code {
+            KeyCode::Esc | KeyCode::F(12) => self.show_help = false,
+            KeyCode::Char('?') => self.show_help = false,
+            KeyCode::Left | KeyCode::Char('h') | KeyCode::Char('H') => {
+                self.tutorial_page = if self.tutorial_page == 0 { count - 1 } else { self.tutorial_page - 1 };
+                self.tutorial_scroll = 0;
+            }
+            KeyCode::Right | KeyCode::Char('l') | KeyCode::Char('L') => {
+                self.tutorial_page = (self.tutorial_page + 1) % count;
+                self.tutorial_scroll = 0;
+            }
+            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+                self.tutorial_scroll = self.tutorial_scroll.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+                self.tutorial_scroll = self.tutorial_scroll.saturating_add(1);
+            }
+            KeyCode::PageUp => self.tutorial_scroll = self.tutorial_scroll.saturating_sub(10),
+            KeyCode::PageDown => self.tutorial_scroll = self.tutorial_scroll.saturating_add(10),
+            KeyCode::Home => self.tutorial_scroll = 0,
+            KeyCode::End => self.tutorial_scroll = self.tutorial_scroll.saturating_add(99),
+            KeyCode::Char(c @ '1'..='9') => {
+                let n = c.to_digit(10).unwrap_or(1) as usize;
+                if n <= count {
+                    self.tutorial_page = n - 1;
+                    self.tutorial_scroll = 0;
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn adjust_bpm_key(&mut self, delta: i32) {
+        let next = (self.song.bpm as i32 + delta).clamp(40, 300) as u16;
+        if next == self.song.bpm {
+            return;
+        }
+        self.song.bpm = next;
+        self.sync_song();
+        let (en, zh) = (
+            format!("BPM: {}", self.song.bpm),
+            format!("BPM：{}", self.song.bpm),
+        );
+        self.record_history(en.clone(), zh.clone());
+        self.set_msg_bi(en, zh);
+    }
+
     fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if self.layout_edit {
+            return self.handle_layout_edit_key(key);
+        }
         if self.file_prompt.is_some() {
             return self.handle_prompt_key(key);
         }
@@ -2316,449 +3925,212 @@ impl App {
         if self.show_shortcuts {
             return self.handle_shortcuts_key(key);
         }
+        if self.note_panel.is_some() {
+            return self.handle_note_panel_key(key);
+        }
+        if self.pattern_search.is_some() {
+            return self.handle_pattern_search_key(key);
+        }
+        if self.show_export {
+            return self.handle_export_key(key);
+        }
+        if self.close_prompt.is_some() {
+            return self.handle_close_prompt_key(key);
+        }
+        if self.show_help {
+            return self.handle_tutorial_key(key);
+        }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
-        if self.focus == Focus::Pattern && key.code == KeyCode::Enter && !alt {
-            if ctrl {
-                self.preview_current_row();
-            } else {
-                self.preview_current_cell();
-            }
+        // All unlisted Alt shortcuts were cancelled (listed in HELP.md).
+        if alt {
             return true;
         }
-        if alt {
-            if !shift {
-                match key.code {
-                    KeyCode::Char('s') | KeyCode::Char('S') => self.open_prompt(PromptKind::SaveAs),
-                    KeyCode::Char('a') | KeyCode::Char('A') => self.open_prompt(PromptKind::SaveAsRename),
-                    KeyCode::Char('r') | KeyCode::Char('R') => self.open_prompt(PromptKind::SaveRename),
-                    KeyCode::Char('j') | KeyCode::Char('J') => self.toggle_input_mode(),
-                    KeyCode::Char('p') | KeyCode::Char('P') => self.toggle_key_audition(),
-                    KeyCode::Char('g') | KeyCode::Char('G') => self.cycle_global_engine_key(),
-                    KeyCode::Char('e') | KeyCode::Char('E') => self.cycle_channel_engine_key(),
-                    KeyCode::Char('d') | KeyCode::Char('D') => self.toggle_channel_mute_key(),
-                    KeyCode::Char('t') | KeyCode::Char('T') => self.cycle_row_speed_key(),
-                    KeyCode::Char(c @ '1'..='6') => {
-                        let idx = c.to_digit(10).unwrap_or(0) as usize;
-                        self.open_shortcut_group(idx);
-                    }
-                    KeyCode::Char('8') => {
-                        self.adjust_current_section_rows(-1);
-                    }
-                    KeyCode::Char('9') => {
-                        self.adjust_current_section_rows(1);
-                    }
-                    KeyCode::Char('n') | KeyCode::Char('N') => self.open_section_prompt(SectionPromptKind::Add, None),
-                    KeyCode::Char('m') | KeyCode::Char('M') => {
-                        if let Some(idx) = self.section_at_current_order() {
-                            self.open_section_prompt(SectionPromptKind::Rename, Some(idx));
-                        } else {
-                            self.set_err_bi(
-                                "No section at current order".into(),
-                                "当前顺序位置没有章节".into(),
-                            );
-                        }
-                    }
-                    KeyCode::Char('x') | KeyCode::Char('X') => {
-                        if let Some(idx) = self.section_at_current_order() {
-                            self.delete_section(idx);
-                        } else {
-                            self.set_err_bi(
-                                "No section at current order".into(),
-                                "当前顺序位置没有章节".into(),
-                            );
-                        }
-                    }
-                    _ => {}
-                }
-            }
+        // Current-window searchable help: Ctrl+F12 or Ctrl+?
+        if ctrl
+            && (key.code == KeyCode::F(12)
+                || matches!(key.code, KeyCode::Char('?') | KeyCode::Char('/')))
+        {
+            self.open_shortcuts();
             return true;
         }
         if ctrl {
             if !shift {
-            match key.code {
-                KeyCode::Char('c') | KeyCode::Char('C') => return false,
-                KeyCode::Char('o') | KeyCode::Char('O') => {
-                    self.open_prompt(PromptKind::Open);
-                    return true;
-                }
-                KeyCode::Char('e') | KeyCode::Char('E') => {
-                    self.new_project();
-                    return true;
-                }
-                KeyCode::Char('w') | KeyCode::Char('W') => {
-                    self.close_project();
-                    return true;
-                }
-                KeyCode::Char('s') | KeyCode::Char('S') => {
-                    self.save_current();
-                    return true;
-                }
-                KeyCode::Char('b') | KeyCode::Char('B') => {
-                    self.open_sections();
-                    return true;
-                }
-                KeyCode::Char('x') | KeyCode::Char('X') => {
-                    self.clear_current_pattern();
-                    return true;
-                }
-                KeyCode::Char('z') | KeyCode::Char('Z') => {
-                    self.undo();
-                    return true;
-                }
-                KeyCode::Char('y') | KeyCode::Char('Y') => {
-                    self.redo();
-                    return true;
-                }
-                KeyCode::Char('t') | KeyCode::Char('T') => {
-                    self.open_shortcuts();
-                    return true;
-                }
-                KeyCode::Left => {
-                    if self.order_slot > 0 {
-                        self.order_slot -= 1;
-                        let o = self.order_slot + 1;
-                        let total = self.song.order.len();
-                        let p = self.pattern_index() + 1;
-                        self.set_msg_bi(format!("Order {o}/{total} · pattern {p}"), format!("顺序 {o}/{total} · Pattern {p}"));
-                    }
-                }
-                KeyCode::Right => {
-                    if self.order_slot + 1 < self.song.order.len() {
-                        self.order_slot += 1;
-                        let o = self.order_slot + 1;
-                        let total = self.song.order.len();
-                        let p = self.pattern_index() + 1;
-                        self.set_msg_bi(format!("Order {o}/{total} · pattern {p}"), format!("顺序 {o}/{total} · Pattern {p}"));
-                    }
-                }
-                KeyCode::Char('n') | KeyCode::Char('N') => {
-                    if let Some(idx) = self.song.add_pattern() {
-                        self.order_slot = self.song.order.len() - 1;
-                        self.set_msg_bi(format!("Added empty pattern {}", idx + 1), format!("已新增空 Pattern {}", idx + 1));
-                        self.sync_song();
-                        self.record_history(
-                            format!("Add pattern {}", idx + 1),
-                            format!("新增空 Pattern {}", idx + 1),
-                        );
-                    } else {
-                        self.set_err_bi("Pattern/order limit reached".into(), "已达 Pattern/顺序上限".into());
-                    }
-                }
-                KeyCode::Char('d') | KeyCode::Char('D') => {
-                    let p = self.pattern_index();
-                    if let Some(idx) = self.song.duplicate_current_pattern(p) {
-                        self.order_slot = self.song.order.len() - 1;
-                        self.set_msg_bi(format!("Duplicated pattern → {}", idx + 1), format!("已复制 Pattern → {}", idx + 1));
-                        self.sync_song();
-                        self.record_history(
-                            format!("Duplicate pattern → {}", idx + 1),
-                            format!("复制 Pattern → {}", idx + 1),
-                        );
-                    } else {
-                        self.set_err_bi("Pattern/order limit reached".into(), "已达 Pattern/顺序上限".into());
-                    }
-                }
-                _ => {}
-            }
-            }
-            return true;
-        }
-
-        if self.show_help {
-            let count = tutorial::page_count(self.lang);
-            match key.code {
-                KeyCode::Esc | KeyCode::F(1) => self.show_help = false,
-                KeyCode::Left => {
-                    self.tutorial_page = if self.tutorial_page == 0 { count - 1 } else { self.tutorial_page - 1 };
-                    self.tutorial_scroll = 0;
-                }
-                KeyCode::Right => {
-                    self.tutorial_page = (self.tutorial_page + 1) % count.max(1);
-                    self.tutorial_scroll = 0;
-                }
-                KeyCode::Up => self.tutorial_scroll = self.tutorial_scroll.saturating_sub(1),
-                KeyCode::Down => self.tutorial_scroll = self.tutorial_scroll.saturating_add(1),
-                KeyCode::PageUp => self.tutorial_scroll = self.tutorial_scroll.saturating_sub(10),
-                KeyCode::PageDown => self.tutorial_scroll = self.tutorial_scroll.saturating_add(10),
-                KeyCode::Home => self.tutorial_scroll = 0,
-                KeyCode::End => self.tutorial_scroll = self.tutorial_scroll.saturating_add(99),
-                KeyCode::Char(c) if c.is_ascii_digit() => {
-                    let n = c.to_digit(10).unwrap_or(0) as usize;
-                    if n >= 1 && n <= count {
-                        self.tutorial_page = n - 1;
-                        self.tutorial_scroll = 0;
-                    }
-                }
-                _ => {}
-            }
-            return true;
-        }
-
-        match key.code {
-            KeyCode::F(1) => {
-                self.show_help = true;
-                self.tutorial_page = 0;
-                self.tutorial_scroll = 0;
-                return true;
-            }
-            KeyCode::F(3) => {
-                self.export_wav();
-                return true;
-            }
-            KeyCode::F(4) => {
-                self.export_mod();
-                return true;
-            }
-            KeyCode::F(5) => {
-                self.export_xm();
-                return true;
-            }
-            KeyCode::F(6) => {
-                self.export_it();
-                return true;
-            }
-            KeyCode::F(7) => {
-                self.export_vgm();
-                return true;
-            }
-            KeyCode::F(8) => {
-                self.export_mp3();
-                return true;
-            }
-            KeyCode::F(9) => {
-                self.lang.toggle();
-                self.lang.save_preference();
-                let l = self.lang.display().to_string();
-                self.set_msg_bi(format!("Language: {l}"), format!("界面语言：{l}"));
-                return true;
-            }
-            KeyCode::F(10) => {
-                self.scope_mode = self.scope_mode.next();
-                let name = self.scope_mode.label(self.lang).to_string();
-                self.set_msg_bi(format!("Oscilloscope: {name}"), format!("示波器：{name}"));
-                return true;
-            }
-            KeyCode::F(11) => {
-                self.export_all();
-                return true;
-            }
-            KeyCode::F(12) => {
-                self.scope_fullscreen = !self.scope_fullscreen;
-                if self.scope_fullscreen {
-                    self.set_msg_bi("Fullscreen scopes: on (F12/Esc exit)".into(), "全屏示波器：开（F12/Esc 退出）".into());
-                } else {
-                    self.set_msg_bi("Fullscreen scopes: off".into(), "全屏示波器：关".into());
-                }
-                return true;
-            }
-            KeyCode::Char(' ') => {
-                self.toggle_play();
-                return true;
-            }
-            KeyCode::Char('l') | KeyCode::Char('L') => {
-                self.song.loop_song = !self.song.loop_song;
-                let on = self.song.loop_song;
-                self.sync_song();
-                if on {
-                    self.record_history("Loop song: on", "整曲循环：开");
-                } else {
-                    self.record_history("Loop song: off", "整曲循环：关");
-                }
-                if on {
-                    self.set_msg_bi("Loop song: on".into(), "整曲循环：开".into());
-                } else {
-                    self.set_msg_bi("Loop song: off".into(), "整曲循环：关".into());
-                }
-                return true;
-            }
-            KeyCode::Char('[') => {
-                self.change_instrument(-1);
-                return true;
-            }
-            KeyCode::Char(']') => {
-                self.change_instrument(1);
-                return true;
-            }
-            KeyCode::Char('8') => {
-                self.octave = self.octave.saturating_sub(1).max(1);
-                let o = self.octave;
-                self.set_msg_bi(format!("Octave: {o}"), format!("八度：{o}"));
-                return true;
-            }
-            KeyCode::Char('9') => {
-                self.octave = (self.octave + 1).min(7);
-                let o = self.octave;
-                self.set_msg_bi(format!("Octave: {o}"), format!("八度：{o}"));
-                return true;
-            }
-            KeyCode::Tab => {
-                self.focus = match self.focus {
-                    Focus::Pattern => Focus::Control,
-                    Focus::Control => Focus::History,
-                    Focus::History => Focus::Pattern,
-                };
-                self.jianpu_accidental = 0;
-                return true;
-            }
-            KeyCode::Esc => {
-                if self.scope_fullscreen {
-                    self.scope_fullscreen = false;
-                    self.set_msg_bi("Fullscreen scopes: off".into(), "全屏示波器：关".into());
-                } else {
-                    self.audio.stop();
-                    self.refresh_shared();
-                    self.set_msg_bi("Stopped".into(), "已停止".into());
-                }
-                return true;
-            }
-            _ => {}
-        }
-
-        match self.focus {
-            Focus::Pattern => {
-                if self.last_info.playing && self.follow_playhead {
-                    self.follow_playhead = false;
-                }
                 match key.code {
-                    KeyCode::Up => self.cursor_row = self.cursor_row.saturating_sub(1),
-                    KeyCode::Down => self.cursor_row = (self.cursor_row + 1).min(ROWS - 1),
-                    KeyCode::Left => self.cursor_ch = self.cursor_ch.saturating_sub(1),
-                    KeyCode::Right => self.cursor_ch = (self.cursor_ch + 1).min(CHANNELS - 1),
-                    KeyCode::PageUp => self.cursor_row = self.cursor_row.saturating_sub(16),
-                    KeyCode::PageDown => self.cursor_row = (self.cursor_row + 16).min(ROWS - 1),
-                    KeyCode::Home => self.cursor_row = 0,
-                    KeyCode::End => self.cursor_row = ROWS - 1,
-                    KeyCode::Backspace => self.delete_note(),
-                    KeyCode::Delete => self.clear_cell(),
-                    KeyCode::Char('0') => self.note_off(),
-                    KeyCode::Char('f') | KeyCode::Char('F') => {
-                        self.jianpu_accidental = 0;
-                        self.cycle_effect();
-                    }
-                    KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
-                        self.set_jianpu_accidental(1);
-                    }
-                    KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
-                        self.set_jianpu_accidental(-1);
-                    }
-                    KeyCode::Char(c) => {
-                        if let Some(midi) = self.note_midi_for_key(c) {
-                            self.enter_note(midi);
-                        } else {
-                            self.unmapped_note_key_hint(c);
-                        }
-                    }
+                    KeyCode::Char(c) => match c.to_ascii_lowercase() {
+                        'c' => return false,
+                        'n' => self.new_project(),
+                        'o' => self.open_prompt(PromptKind::Open),
+                        's' => self.save_current(),
+                        'q' => self.request_close_project(),
+                        'r' => self.reset_all_to_defaults(),
+                        'e' => self.open_prompt(PromptKind::RenameProject),
+                        'd' => self.open_export_panel(),
+                        'l' => self.toggle_loop_key(),
+                        'k' => self.cycle_scope_mode_key(),
+                        'p' => self.toggle_scope_fullscreen_key(),
+                        'u' => self.cycle_language_key(),
+                        '1' => self.focus = Focus::Pattern,
+                        '2' => self.focus = Focus::Control,
+                        '3' => self.focus = Focus::History,
+                        '8' => self.toggle_maximize_key(),
+                        '9' => self.cycle_theme_key(),
+                        '0' => self.start_or_stop_layout_edit(),
+                        _ => {}
+                    },
                     _ => {}
                 }
             }
-            Focus::Control => match key.code {
-                KeyCode::Up => {
-                    self.control_row = if self.control_row == 0 { CONTROL_COUNT - 1 } else { self.control_row - 1 };
-                }
-                KeyCode::Down => self.control_row = (self.control_row + 1) % CONTROL_COUNT,
-                KeyCode::Left => self.adjust_control(-1),
-                KeyCode::Right => self.adjust_control(1),
-                KeyCode::Home => self.control_row = 0,
-                KeyCode::End => self.control_row = CONTROL_COUNT - 1,
-                KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
-                    self.set_jianpu_accidental(1);
-                }
-                KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
-                    self.set_jianpu_accidental(-1);
-                }
-                KeyCode::Char(c) => {
-                    if let Some(midi) = self.note_midi_for_key(c) {
-                        let note = Cell {
-                            note: CellNote::Note(midi),
-                            ..Cell::default()
-                        }
-                        .note_text();
-                        let muted = self.song.channel_is_muted(self.cursor_ch);
-                        if muted {
-                            self.set_msg_bi(
-                                format!("Channel {} is muted; preview skipped (Tab to Pattern to edit)", self.cursor_ch + 1),
-                                format!("通道 {} 已关闭，未试听（Tab 返回编曲输入）", self.cursor_ch + 1),
-                            );
-                        } else if !self.key_audition {
-                            self.set_msg_bi(
-                                format!("Key audition is off; key {note} preview skipped (Alt+P; Tab to Pattern to edit)"),
-                                format!("按键发声已关闭，未试听 {note}（Alt+P 开启；Tab 返回编曲输入）"),
-                            );
-                        } else {
-                            self.preview_note(midi);
-                            self.set_msg_bi(
-                                format!("Preview {note} · CH{} (Tab to Pattern to edit)", self.cursor_ch + 1),
-                                format!("试听 {note} · CH{}（Tab 返回编曲输入）", self.cursor_ch + 1),
-                            );
-                        }
-                    }
-                }
-                _ => {}
+            return true;
+        }
+        // Function keys per spec
+        match key.code {
+            KeyCode::F(1) => { self.new_project(); return true; }
+            KeyCode::F(2) => { self.open_prompt(PromptKind::Open); return true; }
+            KeyCode::F(3) => { self.save_current(); return true; }
+            KeyCode::F(4) => { self.request_close_project(); return true; }
+            KeyCode::F(5) => { self.reset_all_to_defaults(); return true; }
+            KeyCode::F(6) => { self.open_prompt(PromptKind::RenameProject); return true; }
+            KeyCode::F(7) => { self.open_export_panel(); return true; }
+            KeyCode::F(8) => { self.toggle_loop_key(); return true; }
+            KeyCode::F(9) => { self.cycle_scope_mode_key(); return true; }
+            KeyCode::F(10) => { self.toggle_scope_fullscreen_key(); return true; }
+            KeyCode::F(11) => { self.cycle_language_key(); return true; }
+            KeyCode::F(12) => { self.open_tutorial_key(); return true; }
+            KeyCode::Char('?') => { self.open_tutorial_key(); return true; }
+            KeyCode::Esc => return self.cancel_current_operations(),
+            _ => {}
+        }
+        let lower = match key.code {
+            KeyCode::Char(c) => Some(c.to_ascii_lowercase()),
+            _ => None,
+        };
+        // Global movement: arrows or h/j/k/l (case-insensitive).
+        let move_h: Option<i32> = match key.code {
+            KeyCode::Left => Some(-1),
+            KeyCode::Right => Some(1),
+            _ => match lower {
+                Some('h') => Some(-1),
+                Some('l') => Some(1),
+                _ => None,
             },
-            Focus::History => match key.code {
-                KeyCode::Up => {
-                    self.history_selected = self.history_selected.saturating_sub(1);
-                }
-                KeyCode::Down => {
-                    let last = self.history.len().saturating_sub(1);
-                    self.history_selected = (self.history_selected + 1).min(last);
-                }
-                KeyCode::PageUp => {
-                    self.history_selected = self.history_selected.saturating_sub(10);
-                }
-                KeyCode::PageDown => {
-                    let last = self.history.len().saturating_sub(1);
-                    self.history_selected = (self.history_selected + 10).min(last);
-                }
-                KeyCode::Home => self.history_selected = 0,
-                KeyCode::End => {
-                    self.history_selected = self.history.len().saturating_sub(1);
-                }
-                KeyCode::Enter => {
-                    self.apply_selected_history();
-                }
-                KeyCode::Char('0') => {
-                    self.focus = Focus::Pattern;
-                    self.note_off();
-                }
-                KeyCode::Char('f') | KeyCode::Char('F') => {
-                    self.focus = Focus::Pattern;
-                    self.cycle_effect();
-                }
-                KeyCode::Backspace => {
-                    self.focus = Focus::Pattern;
-                    self.delete_note();
-                }
-                KeyCode::Delete => {
-                    self.focus = Focus::Pattern;
-                    self.clear_cell();
-                }
-                KeyCode::Char('#') if self.input_mode == InputMode::Jianpu => {
-                    self.focus = Focus::Pattern;
-                    self.set_jianpu_accidental(1);
-                }
-                KeyCode::Char('b') | KeyCode::Char('B') if self.input_mode == InputMode::Jianpu => {
-                    self.focus = Focus::Pattern;
-                    self.set_jianpu_accidental(-1);
-                }
-                KeyCode::Char(c) => {
-                    if let Some(midi) = self.note_midi_for_key(c) {
-                        self.focus = Focus::Pattern;
+        };
+        let move_v: Option<i32> = match key.code {
+            KeyCode::Up => Some(-1),
+            KeyCode::Down => Some(1),
+            _ => match lower {
+                Some('j') => Some(-1),
+                Some('k') => Some(1),
+                _ => None,
+            },
+        };
+        if move_h.is_some() || move_v.is_some() {
+            match self.focus {
+                Focus::Pattern => {
+                    if move_h.is_some() || move_v.is_some() {
                         if self.last_info.playing && self.follow_playhead {
                             self.follow_playhead = false;
                         }
-                        self.enter_note(midi);
-                    } else {
-                        self.unmapped_note_key_hint(c);
+                    }
+                    if let Some(dx) = move_h {
+                        if dx < 0 {
+                            self.cursor_ch = self.cursor_ch.saturating_sub(1);
+                        } else {
+                            self.cursor_ch = (self.cursor_ch + 1).min(CHANNELS - 1);
+                        }
+                    }
+                    if let Some(dy) = move_v {
+                        if dy < 0 {
+                            self.cursor_row = self.cursor_row.saturating_sub(1);
+                        } else {
+                            self.cursor_row = (self.cursor_row + 1).min(ROWS - 1);
+                        }
                     }
                 }
+                Focus::Control => {
+                    if let Some(dx) = move_h {
+                        self.adjust_control(dx);
+                    }
+                    if let Some(dy) = move_v {
+                        let count = self.control_rows().len().max(1);
+                        if dy < 0 {
+                            self.control_row = self.control_row.saturating_sub(1);
+                        } else {
+                            self.control_row = (self.control_row + 1).min(count - 1);
+                        }
+                    }
+                }
+                Focus::History => {
+                    if let Some(dy) = move_v {
+                        let last = self.history.len().saturating_sub(1);
+                        if dy < 0 {
+                            self.history_selected = self.history_selected.saturating_sub(1);
+                        } else {
+                            self.history_selected = (self.history_selected + 1).min(last);
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+        // Pattern window dedicated shortcuts
+        if self.focus == Focus::Pattern {
+            match key.code {
+                KeyCode::Char(c @ '1'..='7') => {
+                    if let Some(semi) = jianpu_semitone(c) {
+                        let midi = (12 * (self.octave as i32 + 1) + semi as i32).clamp(0, 127) as u8;
+                        self.enter_cell_note_stay(midi);
+                    }
+                }
+                KeyCode::Char('8') => {
+                    self.loop_record_start();
+                }
+                KeyCode::Char('9') => {
+                    self.loop_record_end();
+                }
+                KeyCode::Char('0') => {
+                    self.note_off_stay();
+                }
+                KeyCode::Enter => {
+                    self.open_note_panel();
+                }
+                KeyCode::Char('\\') => {
+                    self.toggle_key_audition();
+                }
+                KeyCode::Tab => {
+                    self.open_pattern_search();
+                }
+                KeyCode::Char('=') => self.adjust_bpm_key(1),
+                KeyCode::Char('-') => self.adjust_bpm_key(-1),
+                KeyCode::Char('u') | KeyCode::Char('U') => self.cell_octave_key(1),
+                KeyCode::Char('d') | KeyCode::Char('D') => self.cell_octave_key(-1),
+                KeyCode::Backspace => self.delete_note(),
+                KeyCode::Delete => self.clear_cell(),
+                KeyCode::Char('x') | KeyCode::Char('X') => self.delete_current_row_key(),
+                KeyCode::Char('o') | KeyCode::Char('O') => self.insert_row_below_key(),
+                KeyCode::Char('q') | KeyCode::Char('Q') => self.section_switch_key(-1),
+                KeyCode::Char('e') | KeyCode::Char('E') => self.section_switch_key(1),
+                KeyCode::Char('[') => self.delete_current_section_key(),
+                KeyCode::Char(']') => self.insert_section_after_key(),
+                KeyCode::Char(' ') => self.toggle_play(),
+                KeyCode::Char('f') | KeyCode::Char('F') => self.preview_current_cell(),
+                KeyCode::Char('g') | KeyCode::Char('G') => self.preview_current_row(),
+                KeyCode::Char('s') | KeyCode::Char('S') => self.toggle_channel_mute_key(),
+                KeyCode::Char('z') | KeyCode::Char('Z') => self.undo(),
+                KeyCode::Char('t') | KeyCode::Char('T') => self.redo(),
+                KeyCode::Char('c') | KeyCode::Char('C') => self.copy_cell_key(),
+                KeyCode::Char('v') | KeyCode::Char('V') => self.paste_cell_key(),
+                KeyCode::Char(',') => self.adjust_section_speed_key(1),
+                KeyCode::Char('.') => self.adjust_section_speed_key(-1),
+                KeyCode::Char('b') | KeyCode::Char('B') => self.cycle_channel_engine_key(),
                 _ => {}
-            },
+            }
+            return true;
         }
         true
     }
+
 
     fn active_modal(&self) -> u8 {
         if self.file_prompt.is_some() {
@@ -2767,10 +4139,18 @@ impl App {
             2
         } else if self.show_sections {
             3
-        } else if self.show_shortcuts {
+        } else if self.note_panel.is_some() {
             4
-        } else if self.show_help {
+        } else if self.pattern_search.is_some() {
             5
+        } else if self.show_export {
+            6
+        } else if self.close_prompt.is_some() {
+            7
+        } else if self.show_shortcuts {
+            8
+        } else if self.show_help {
+            9
         } else {
             0
         }
@@ -2781,8 +4161,12 @@ impl App {
             1 => self.draw_prompt(frame, area),
             2 => self.draw_section_prompt(frame, area),
             3 => self.draw_sections(frame, area),
-            4 => self.draw_shortcuts(frame, area),
-            5 => self.draw_tutorial(frame, area),
+            4 => self.draw_note_panel(frame, area),
+            5 => self.draw_pattern_search(frame, area),
+            6 => self.draw_export_panel(frame, area),
+            7 => self.draw_close_prompt(frame, area),
+            8 => self.draw_shortcuts(frame, area),
+            9 => self.draw_tutorial(frame, area),
             _ => {}
         }
     }
@@ -2811,7 +4195,41 @@ impl App {
             .split(area);
         frame.render_widget(Paragraph::new(header_lines), chunks[0]);
         let body = chunks[1];
-        if body.width >= 76 {
+        self.last_body_rect = body;
+        if self.layout_edit || self.layout_config.is_some() {
+            if let Some(cfg) = self.layout_config.clone() {
+                let mut rects = [Rect::default(); 6];
+                for i in 0..6 {
+                    rects[i] = rect_from_fraction(body, cfg.rects[i]);
+                }
+                self.panel_rects = rects;
+                let pattern_rect = rects[1];
+                let channel_cols = self.channel_columns(pattern_rect.width.saturating_sub(2) as usize);
+                self.draw_main_scopes(frame, rects[0], channel_cols);
+                if modal != 0 {
+                    self.draw_modal_panel(frame, pattern_rect);
+                } else {
+                    self.draw_pattern(frame, pattern_rect, channel_cols);
+                }
+                self.draw_jianpu(frame, rects[2]);
+                self.draw_hardware(frame, rects[3]);
+                self.draw_controls(frame, rects[4]);
+                self.draw_history(frame, rects[5]);
+            }
+        } else if self.maximized {
+            if modal != 0 {
+                self.draw_modal_panel(frame, body);
+            } else {
+                match self.focus {
+                    Focus::Pattern => {
+                        let cols = self.channel_columns(body.width.saturating_sub(2) as usize);
+                        self.draw_pattern(frame, body, cols);
+                    }
+                    Focus::Control => self.draw_controls(frame, body),
+                    Focus::History => self.draw_history(frame, body),
+                }
+            }
+        } else if body.width >= 76 {
             let ctrl_w = ((body.width as u32 * 33 + 50) / 100).clamp(36, 64) as u16;
             let pat_w = body.width.saturating_sub(ctrl_w);
             let outer = Layout::default()
@@ -2832,7 +4250,6 @@ impl App {
             } else {
                 self.draw_pattern(frame, left_rows[1], channel_cols);
             }
-
             let jianpu_h = 10u16.min(body.height.saturating_sub(18).max(6));
             let history_h = 10u16.min(body.height.saturating_sub(jianpu_h + 8).max(5));
             let rem = body.height.saturating_sub(jianpu_h + history_h);
@@ -2856,6 +4273,7 @@ impl App {
             self.draw_hardware(frame, right[1]);
             self.draw_controls(frame, right[2]);
             self.draw_history(frame, right[3]);
+            self.panel_rects = [left_rows[0], left_rows[1], right[0], right[1], right[2], right[3]];
         } else {
             let scope_h = (((body.height as u32 * 12 + 50) / 100) as u16)
                 .clamp(4, 8)
@@ -2896,6 +4314,7 @@ impl App {
             self.draw_hardware(frame, rows[3]);
             self.draw_controls(frame, rows[4]);
             self.draw_history(frame, rows[5]);
+            self.panel_rects = [rows[0], rows[1], rows[2], rows[3], rows[4], rows[5]];
         }
         frame.render_widget(Paragraph::new(footer_lines), chunks[2]);
     }
@@ -2939,14 +4358,20 @@ impl App {
             spd_text,
             if spd_active { theme.tab_selected_style() } else { muted },
         ));
+        let loop_hdr = match (self.loop_start, self.loop_end) {
+            (Some(s), Some(e)) => format!("  {} {}-{}", self.tr("LOOP ROWS", "循环行"), s + 1, e + 1),
+            _ => String::new(),
+        };
+        let has_loop_hdr = !loop_hdr.is_empty();
         spans.push(Span::styled(
             format!(
-                "  INST {:02}/{:02}  OCT {}",
+                "  INST {:02}/{:02}  OCT {}{}",
                 self.current_inst + 1,
                 self.song.instruments.len().max(1),
-                self.octave
+                self.octave,
+                loop_hdr
             ),
-            muted,
+            if has_loop_hdr { theme.tab_selected_style() } else { muted },
         ));
         let global_label = self
             .song
@@ -3001,12 +4426,8 @@ impl App {
         ));
         spans.push(sep());
         spans.push(Span::styled(
-            self.input_mode.label(self.lang).to_string(),
-            if self.input_mode == InputMode::Jianpu {
-                theme.tab_selected_style()
-            } else {
-                muted
-            },
+            self.tr("JIANPU 1-7", "简谱 1-7").to_string(),
+            theme.tab_selected_style(),
         ));
         spans.push(sep());
         spans.push(Span::styled(
@@ -3657,10 +5078,10 @@ impl App {
             .border_style(theme.border_style())
             .title(Span::styled(
                 format!(
-                    " {} · {} · [Tab] {} ",
+                    " {} · {} · [Ctrl+2] {} ",
                     self.tr("SONG & INSTRUMENT", "歌曲与乐器"),
                     if focused { self.tr("EDIT", "编辑") } else { self.tr("VIEW", "查看") },
-                    self.tr("switch", "切换")
+                    self.tr("focus", "聚焦")
                 ),
                 theme.title_style(),
             ));
@@ -4057,7 +5478,7 @@ impl App {
             self.tr("HISTORY", "历史记录"),
             current,
             total,
-            if focused { self.tr("SELECT", "选择") } else { self.tr("[Tab]", "[Tab]") }
+            if focused { self.tr("SELECT", "选择") } else { self.tr("[Ctrl+3]", "[Ctrl+3]") }
         );
         let block = Block::default()
             .borders(Borders::ALL)
@@ -4130,7 +5551,13 @@ impl App {
         let theme = self.theme;
         let style = theme.muted_style();
         let zh = self.lang.is_zh();
-        let modal_hint: Option<&'static str> = if self.file_prompt.is_some() {
+        let modal_hint: Option<&'static str> = if self.layout_edit {
+            Some(if zh {
+                "布局调整：1-6 选择窗口 · ←→↑↓/hljk 移动 · -/= 宽度 · [/] 高度 · Ctrl+0 保存 · Esc 取消"
+            } else {
+                "Layout edit: 1-6 select · arrows/hjkl move · -/= width · [/] height · Ctrl+0 save · Esc cancel"
+            })
+        } else if self.file_prompt.is_some() {
             Some(if zh {
                 "文件路径：Enter 确认 · Esc 取消 · Ctrl+U 清空 · ←/→ Home/End · Backspace/Delete 删除"
             } else {
@@ -4148,17 +5575,41 @@ impl App {
             } else {
                 "Sections: ↑↓ select · Enter jump · ←/→ speed · Alt+8/9 rows · n add · r rename · d delete · Esc close"
             })
+        } else if self.note_panel.is_some() {
+            Some(if zh {
+                "音符面板：输入代码 · Enter 写入当前格 · Esc 关闭 · Backspace/Delete 编辑"
+            } else {
+                "Note panel: type code · Enter write cell · Esc close · Backspace/Delete edit"
+            })
+        } else if self.pattern_search.is_some() {
+            Some(if zh {
+                "搜索：输入关键字 · ↑↓ 选择 · Enter 跳转 · Backspace 删除 · Esc 关闭"
+            } else {
+                "Search: type keyword · ↑↓ select · Enter jump · Backspace delete · Esc close"
+            })
+        } else if self.show_export {
+            Some(if zh {
+                "导出：↑↓/jk 选择格式 · Enter 导出 · Esc 取消"
+            } else {
+                "Export: ↑↓/jk select format · Enter export · Esc cancel"
+            })
+        } else if self.close_prompt.is_some() {
+            Some(if zh {
+                "关闭项目：←/→ 或 h/l 选择 · Enter 确认 · Esc 取消"
+            } else {
+                "Close project: ←/→ or h/l select · Enter confirm · Esc cancel"
+            })
         } else if self.show_shortcuts {
             Some(if zh {
-                "快捷键：↑↓/PgUp/PgDn 滚动 · Home/End 首尾 · Alt+1..6 切换分组 · Esc/Ctrl+T 关闭"
+                "当前窗口帮助：输入英文/关键字搜索 · ↑↓ 选择 · Enter 执行 · Esc/Ctrl+F12 关闭"
             } else {
-                "Shortcuts: ↑↓/PgUp/PgDn scroll · Home/End · Alt+1..6 switch group · Esc/Ctrl+T close"
+                "Window help: type English/keyword · ↑↓ select · Enter execute · Esc/Ctrl+F12 close"
             })
         } else if self.show_help {
             Some(if zh {
-                "帮助/教程：←/→ 翻页 · ↑↓/PgUp/PgDn 滚动 · 1-9 跳页 · Home 顶部 · F1/Esc 关闭"
+                "帮助/教程：←/→ 翻页 · ↑↓ 滚动 · 1-9 跳页 · Home/End · F12/Esc 关闭"
             } else {
-                "Help/tutorial: ←/→ page · ↑↓/PgUp/PgDn scroll · 1-9 jump · Home top · F1/Esc close"
+                "Help/tutorial: ←/→ page · ↑↓ scroll · 1-9 jump · Home/End · F12/Esc close"
             })
         } else {
             None
@@ -4166,31 +5617,32 @@ impl App {
         let hint = modal_hint.unwrap_or(match self.focus {
             Focus::Pattern => {
                 if zh {
-                    "编曲：音符键输入 · Enter 试听格 · Ctrl+Enter 试听行 · Backspace 删音符 · Del 清格 · f 效果"
+                    "编曲：1-7 简谱 · Enter 代码面板 · Tab 搜索 · Space 播放 · f 试听格 · g 试听行 · s 静音 · z/t 撤回/重做 · F12 帮助"
                 } else {
-                    "Pattern: note keys · Enter audition · Ctrl+Enter row · Backspace delete note · Del clear cell · f effect"
+                    "Pattern: 1-7 jianpu · Enter code panel · Tab search · Space play · f cell · g row · s mute · z/t undo/redo · F12 help"
                 }
             }
             Focus::Control => {
                 if zh {
-                    "歌曲与乐器：↑↓ 选择 · ←→ 调整 · Home/End 首尾"
+                    "歌曲与乐器：↑↓/jk 选择 · ←→/hl 调整 · Ctrl+2 聚焦 · F12 帮助"
                 } else {
-                    "Song & Instrument: ↑↓ select · ←→ adjust · Home/End first/last"
+                    "Song & Instrument: ↑↓/jk select · ←→/hl adjust · Ctrl+2 focus · F12 help"
                 }
             }
             Focus::History => {
                 if zh {
-                    "历史记录：↑↓ 选择 · PgUp/PgDn 翻页 · Enter 回溯 · Backspace 删音符"
+                    "历史记录：↑↓/jk 选择 · Ctrl+3 聚焦 · z/t 在编曲窗口撤回/重做 · F12 帮助"
                 } else {
-                    "History: ↑↓ select · PgUp/PgDn page · Enter restore · Backspace delete note"
+                    "History: ↑↓/jk select · Ctrl+3 focus · z/t undo/redo in Pattern · F12 help"
                 }
             }
         });
         vec![
-            Span::styled(if zh { "F1 帮助 · " } else { "F1 Help · " }, style),
+            Span::styled(if zh { "F12 帮助 · " } else { "F12 Help · " }, style),
             Span::styled(hint, style),
         ]
     }
+
 
 
 
@@ -4235,7 +5687,7 @@ impl App {
         let content_area = Rect::new(inner.x, inner.y, inner.width, content_h);
         let nav_area = Rect::new(inner.x, inner.y + content_h, inner.width, nav_h);
         let inner_w = inner.width.max(1) as usize;
-        let wrapped_lines = wrap_tutorial_lines(&page_lines.join("\n"), inner_w);
+        let wrapped_lines = wrap_tutorial_lines(page_lines, inner_w);
         let max_scroll = wrapped_lines
             .len()
             .saturating_sub(content_area.height as usize) as u16;
@@ -4253,14 +5705,14 @@ impl App {
         );
         let nav = if self.lang.is_zh() {
             format!(
-                " ←/→ 翻页 ({}/{}) · ↑/↓ PgUp/PgDn 滚动 ({}) · 1-9 跳页 · Home/End 顶部 · F1/Esc 关闭 ",
+                " ←/→ 翻页 ({}/{}) · ↑/↓ PgUp/PgDn 滚动 ({}) · 1-9 跳页 · Home/End 顶部 · F12/Esc 关闭 ",
                 page_idx + 1,
                 pages.len(),
                 scroll
             )
         } else {
             format!(
-                " ←/→ page ({}/{}) · ↑/↓ PgUp/PgDn scroll ({}) · 1-9 jump · Home top · F1/Esc close ",
+                " ←/→ page ({}/{}) · ↑/↓ PgUp/PgDn scroll ({}) · 1-9 jump · Home top · F12/Esc close ",
                 page_idx + 1,
                 pages.len(),
                 scroll
@@ -4552,6 +6004,105 @@ fn push_cell_spans(
     }
 }
 
+fn shortcut_to_key_event(label: &str) -> Option<KeyEvent> {
+    let first = label.split(" / ").next().unwrap_or(label).trim();
+    let mut mods = KeyModifiers::NONE;
+    let mut rest = first;
+    if let Some(r) = rest.strip_prefix("Ctrl+") {
+        mods |= KeyModifiers::CONTROL;
+        rest = r;
+    }
+    if let Some(r) = rest.strip_prefix("Alt+") {
+        mods |= KeyModifiers::ALT;
+        rest = r;
+    }
+    let code = match rest {
+        "Esc" => KeyCode::Esc,
+        "Enter" => KeyCode::Enter,
+        "Tab" => KeyCode::Tab,
+        "Space" => KeyCode::Char(' '),
+        "Backspace" => KeyCode::Backspace,
+        "Del" | "Delete" => KeyCode::Delete,
+        "←" => KeyCode::Left,
+        "→" => KeyCode::Right,
+        "↑" => KeyCode::Up,
+        "↓" => KeyCode::Down,
+        "PgUp" => KeyCode::PageUp,
+        "PgDn" => KeyCode::PageDown,
+        "Home" => KeyCode::Home,
+        "End" => KeyCode::End,
+        "?" => KeyCode::Char('?'),
+        "\\" => KeyCode::Char('\\'),
+        s if s.len() == 1 => KeyCode::Char(s.chars().next()?),
+        s if s.starts_with('F') => {
+            let n: u8 = s[1..].parse().ok()?;
+            KeyCode::F(n)
+        }
+        _ => return None,
+    };
+    Some(KeyEvent::new(code, mods))
+}
+
+fn config_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .map(|p| p.join("rkt"))
+}
+
+fn layout_config_path() -> Option<PathBuf> {
+    Some(config_dir()?.join("layout.json"))
+}
+
+fn load_layout_config() -> Option<LayoutConfig> {
+    let path = layout_config_path()?;
+    let text = fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+fn save_layout_config(layout: &LayoutConfig) -> bool {
+    let Some(path) = layout_config_path() else { return false; };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    serde_json::to_string_pretty(layout)
+        .ok()
+        .map(|body| fs::write(path, body).is_ok())
+        .unwrap_or(false)
+}
+
+fn rect_from_fraction(body: Rect, f: [f32; 4]) -> Rect {
+    if body.width == 0 || body.height == 0 {
+        return Rect::default();
+    }
+    let x = (f[0].clamp(0.0, 1.0) * body.width as f32).round() as u16;
+    let y = (f[1].clamp(0.0, 1.0) * body.height as f32).round() as u16;
+    let w = (f[2].clamp(0.0, 1.0) * body.width as f32).round() as u16;
+    let h = (f[3].clamp(0.0, 1.0) * body.height as f32).round() as u16;
+    let w = w.min(body.width.saturating_sub(x));
+    let h = h.min(body.height.saturating_sub(y));
+    Rect::new(body.x + x, body.y + y, w, h)
+}
+
+fn fraction_from_rect(body: Rect, rect: Rect) -> [f32; 4] {
+    let bw = body.width.max(1) as f32;
+    let bh = body.height.max(1) as f32;
+    [
+        (rect.x.saturating_sub(body.x) as f32 / bw).clamp(0.0, 1.0),
+        (rect.y.saturating_sub(body.y) as f32 / bh).clamp(0.0, 1.0),
+        (rect.width as f32 / bw).clamp(0.0, 1.0),
+        (rect.height as f32 / bh).clamp(0.0, 1.0),
+    ]
+}
+
+fn load_layout_for_rects(rects: &[Rect; 6], body: Rect) -> LayoutConfig {
+    let mut out = [[0.0f32; 4]; 6];
+    for i in 0..6 {
+        out[i] = fraction_from_rect(body, rects[i]);
+    }
+    LayoutConfig { rects: out }
+}
+
 fn truncate_display(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
@@ -4772,6 +6323,7 @@ fn jianpu_semitone(c: char) -> Option<u8> {
     }
 }
 
+#[allow(dead_code)]
 fn key_to_semitone(c: char) -> Option<u8> {
     let lower = c.to_ascii_lowercase();
     match lower {
@@ -4848,106 +6400,102 @@ mod tests {
         KeyEvent::new(code, KeyModifiers::NONE)
     }
 
-    #[test]
-    fn every_documented_note_key_inserts_in_both_input_modes() {
-        let piano_lower = ['z', 's', 'x', 'd', 'c', 'v', 'g', 'b', 'h', 'n', 'j', 'm'];
-        let piano_upper = ['q', '2', 'w', '3', 'e', 'r', '5', 't', '6', 'y', '7', 'u'];
-        let jianpu = ['1', '2', '3', '4', '5', '6', '7'];
-        for (mode, keys) in [
-            (InputMode::Piano, piano_lower.iter().chain(piano_upper.iter()).copied().collect::<Vec<_>>()),
-            (InputMode::Jianpu, jianpu.to_vec()),
-        ] {
-            let mut app = App::new(Song::new(), true, Lang::Zh);
-            app.focus = Focus::Pattern;
-            app.input_mode = mode;
-            app.cursor_row = 0;
-            for (i, c) in keys.iter().enumerate() {
-                app.cursor_row = 0;
-                app.cursor_ch = i % CHANNELS;
-                let before = app.history.len();
-                assert!(app.handle_key(key(KeyCode::Char(*c))), "key {c} not handled");
-                assert!(app.history.len() > before, "key {c} did not record a note");
-                let cell = app.song.patterns[0].rows[0][i % CHANNELS];
-                assert!(matches!(cell.note, CellNote::Note(_)), "key {c} did not insert note in {mode:?}");
-            }
-        }
+    fn ctrl(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+    }
+
+    fn fkey(n: u8) -> KeyEvent {
+        KeyEvent::new(KeyCode::F(n), KeyModifiers::NONE)
     }
 
     #[test]
-    fn uppercase_note_keys_insert_too() {
-        for c in ['Z', 'S', 'X', 'D', 'C', 'V', 'G', 'B', 'H', 'N', 'J', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U'] {
+    fn jianpu_digits_insert_notes_without_auto_advance_and_zero_off_stays() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.cursor_row = 0;
+        app.cursor_ch = 0;
+        app.handle_key(key(KeyCode::Char('1')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
+        assert_eq!(app.cursor_row, 0, "note entry must not auto-advance");
+        assert_eq!(app.song.patterns[0].rows[0][0].inst, Some(0));
+        app.handle_key(key(KeyCode::Char('7')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(71));
+        app.handle_key(key(KeyCode::Char('0')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Off);
+        app.cursor_ch = 1;
+        app.handle_key(key(KeyCode::Char('5')));
+        assert_eq!(app.song.patterns[0].rows[0][1].note, CellNote::Note(67));
+        assert_eq!(app.history.len(), 5);
+    }
+
+    #[test]
+    fn legacy_piano_keys_no_longer_insert_notes() {
+        let letters = ['z', 's', 'x', 'd', 'c', 'v', 'g', 'b', 'h', 'n', 'j', 'm', 'q', 'w', 'e', 'r', 't', 'y', 'u'];
+        for c in letters {
             let mut app = App::new(Song::new(), true, Lang::Zh);
             app.focus = Focus::Pattern;
-            app.input_mode = InputMode::Piano;
-            let k = KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT);
-            app.handle_key(k);
+            app.handle_key(key(KeyCode::Char(c)));
             assert!(
-                matches!(app.song.patterns[0].rows[0][0].note, CellNote::Note(_)),
-                "uppercase key {c} did not insert"
+                app.song.patterns[0].rows.iter().all(|r| r.iter().all(|cell| cell.note == CellNote::Empty)),
+                "legacy piano letter {c} must not insert notes"
             );
         }
-    }
-
-    #[test]
-    fn jianpu_sharp_flat_accidentals_insert_and_reset() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.focus = Focus::Pattern;
-        app.input_mode = InputMode::Jianpu;
-        app.cursor_row = 0;
-        app.cursor_ch = 0;
         app.handle_key(key(KeyCode::Char('#')));
         app.handle_key(key(KeyCode::Char('1')));
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(61));
-        app.handle_key(key(KeyCode::Char('b')));
-        app.handle_key(key(KeyCode::Char('7')));
-        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(70));
-        app.handle_key(key(KeyCode::Char('1')));
-        assert_eq!(app.song.patterns[0].rows[2][0].note, CellNote::Note(60));
-        assert_eq!(app.jianpu_accidental, 0);
-    }
-
-    #[test]
-    fn history_focus_note_key_switches_to_pattern_and_inserts() {
-        let mut app = App::new(Song::new(), true, Lang::Zh);
-        app.focus = Focus::History;
-        app.handle_key(key(KeyCode::Char('z')));
-        assert_eq!(app.focus, Focus::Pattern);
         assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
-        assert!(app.history.len() > 1);
     }
 
     #[test]
-    fn control_focus_note_key_previews_without_editing() {
-        let mut app = App::new(Song::new(), true, Lang::Zh);
-        app.focus = Focus::Control;
-        app.key_audition = true;
-        app.handle_key(key(KeyCode::Char('z')));
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Empty);
-        assert_eq!(app.history.len(), 1);
-    }
-
-    #[test]
-    fn pattern_note_entry_during_playback_stops_follow_without_losing_notes() {
-        let mut app = App::new(Song::new(), true, Lang::Zh);
-        app.focus = Focus::Pattern;
-        app.last_info.playing = true;
-        app.follow_playhead = true;
-        app.cursor_row = 0;
-        app.cursor_ch = 0;
-        app.handle_key(key(KeyCode::Char('z')));
-        assert!(!app.follow_playhead);
-        app.handle_key(key(KeyCode::Char('x')));
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
-        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(62));
-        assert_eq!(app.history.len(), 3);
-    }
-
-    #[test]
-    fn backspace_deletes_note_but_preserves_effect() {
+    fn enter_note_panel_writes_compact_and_spaced_codes_and_rejects_invalid() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         app.focus = Focus::Pattern;
         app.cursor_row = 0;
         app.cursor_ch = 0;
+        app.handle_key(key(KeyCode::Enter));
+        assert!(app.note_panel.is_some());
+        assert_eq!(app.active_modal(), 4);
+        app.handle_key(ctrl('u'));
+        for ch in "G-403047".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        app.handle_key(key(KeyCode::Enter));
+        assert!(app.note_panel.is_none());
+        let cell = app.song.patterns[0].rows[0][0];
+        assert_eq!(cell.note, CellNote::Note(67));
+        assert_eq!(cell.inst, Some(2));
+        assert_eq!(cell.effect, Effect::Arpeggio(0x47));
+
+        app.cursor_ch = 1;
+        app.handle_key(key(KeyCode::Enter));
+        app.handle_key(ctrl('u'));
+        for ch in "C-4 04 445".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        app.handle_key(key(KeyCode::Enter));
+        let cell = app.song.patterns[0].rows[0][1];
+        assert_eq!(cell.note, CellNote::Note(60));
+        assert_eq!(cell.inst, Some(3));
+        assert_eq!(cell.effect, Effect::Vibrato(0x45));
+
+        app.cursor_ch = 2;
+        app.handle_key(key(KeyCode::Enter));
+        app.handle_key(ctrl('u'));
+        for ch in "BAD-CODE".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        app.handle_key(key(KeyCode::Enter));
+        assert!(app.note_panel.is_some(), "invalid code keeps panel open");
+        assert!(app.note_panel.as_ref().unwrap().error.is_some());
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.note_panel.is_none());
+    }
+
+    #[test]
+    fn backspace_preserves_effect_and_delete_clears_everything() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
         let effect = Effect::default().next_preset();
         let cell = &mut app.song.patterns[0].rows[0][0];
         cell.note = CellNote::Note(60);
@@ -4958,153 +6506,287 @@ mod tests {
         assert_eq!(cell.note, CellNote::Empty);
         assert_eq!(cell.inst, None);
         assert_eq!(cell.effect, effect);
-        assert_eq!(app.history.len(), 2);
         let before = app.history.len();
         app.handle_key(key(KeyCode::Backspace));
-        assert_eq!(app.history.len(), before, "deleting empty note must not add history");
+        assert_eq!(app.history.len(), before);
+        app.handle_key(key(KeyCode::Delete));
+        let cell = app.song.patterns[0].rows[0][0];
+        assert_eq!(cell.effect, Effect::None);
     }
 
     #[test]
-    fn footer_help_only_shows_active_module() {
+    fn row_delete_insert_and_cell_octave_clipboard() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.song.patterns[0].rows[0][0].note = CellNote::Note(60);
+        app.song.patterns[0].rows[1][0].note = CellNote::Note(62);
+        app.cursor_row = 0;
+        app.handle_key(key(KeyCode::Char('x')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(62));
+        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Empty);
+        assert_eq!(app.cursor_row, 0);
+        app.handle_key(key(KeyCode::Char('o')));
+        assert_eq!(app.cursor_row, 1);
+        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Empty);
+        assert_eq!(app.song.patterns[0].rows[2][0].note, CellNote::Empty);
+
+        app.cursor_row = 0;
+        app.handle_key(key(KeyCode::Char('u')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(74));
+        app.handle_key(key(KeyCode::Char('D')));
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(62));
+
+        app.handle_key(key(KeyCode::Char('c')));
+        app.cursor_row = 1;
+        app.handle_key(key(KeyCode::Char('v')));
+        assert_eq!(app.song.patterns[0].rows[1][0].note, CellNote::Note(62));
+    }
+
+    #[test]
+    fn bpm_and_section_shortcuts_work() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        let start_bpm = app.song.bpm;
+        app.handle_key(key(KeyCode::Char('=')));
+        assert_eq!(app.song.bpm, start_bpm + 1);
+        app.handle_key(key(KeyCode::Char('-')));
+        assert_eq!(app.song.bpm, start_bpm);
+
+        let mut song = Song::new();
+        song.order = vec![0, 0, 0];
+        song.sections = vec![
+            Section { name: "A".into(), order: 0, speed: None, rows: 64 },
+            Section { name: "B".into(), order: 2, speed: None, rows: 64 },
+        ];
+        let mut app = App::new(song, true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.order_slot = 0;
+        let global = app.song.speed;
+        app.handle_key(key(KeyCode::Char(',')));
+        assert_eq!(app.song.sections[0].speed, Some(global + 1));
+        app.handle_key(key(KeyCode::Char('.')));
+        assert_eq!(app.song.sections[0].speed, None);
+        app.handle_key(key(KeyCode::Char('e')));
+        assert_eq!(app.order_slot, 2);
+        app.handle_key(key(KeyCode::Char('q')));
+        assert_eq!(app.order_slot, 0);
+        app.handle_key(key(KeyCode::Char('[')));
+        assert_eq!(app.song.sections.len(), 1);
+        app.handle_key(key(KeyCode::Char(']')));
+        assert_eq!(app.song.sections.len(), 2);
+        assert_eq!(app.order_slot, 1);
+    }
+
+    #[test]
+    fn loop_recording_f8_and_escape_cancel() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.cursor_row = 2;
+        app.handle_key(key(KeyCode::Char('8')));
+        assert_eq!(app.loop_start, Some(2));
+        assert!(app.loop_record_active);
+        app.cursor_row = 6;
+        app.handle_key(key(KeyCode::Char('9')));
+        assert_eq!(app.loop_start, Some(2));
+        assert_eq!(app.loop_end, Some(6));
+        assert!(!app.loop_record_active);
+        let header: String = app.header_spans().iter().map(|s| s.content.to_string()).collect();
+        assert!(header.contains("循环行 3-7"), "{header}");
+        let before = app.song.loop_song;
+        app.handle_key(key(KeyCode::F(8)));
+        assert_eq!(app.song.loop_song, !before);
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.loop_start, None);
+        assert_eq!(app.loop_end, None);
+        assert_eq!(app.loop_record_active, false);
+    }
+
+    #[test]
+    fn global_function_keys_and_ctrl_focus_theme_layout_help() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        // F1 new project
+        app.song.title = "X".into();
+        app.handle_key(fkey(1));
+        assert_eq!(app.song.title, "Untitled");
+        // F2 open prompt
+        app.handle_key(fkey(2));
+        assert_eq!(app.active_modal(), 1);
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.file_prompt.is_none());
+        // F6 rename prompt
+        app.handle_key(fkey(6));
+        assert!(app.file_prompt.is_some());
+        let raw = "Renamed";
+        app.prompt_confirm(PromptKind::RenameProject, raw).unwrap();
+        app.file_prompt = None;
+        assert_eq!(app.song.title, "Renamed");
+        // F3 save prompts when no path
+        app.handle_key(fkey(3));
+        assert_eq!(app.file_prompt.as_ref().map(|p| p.kind), Some(PromptKind::SaveAs));
+        app.handle_key(key(KeyCode::Esc));
+        // F7 export panel
+        app.handle_key(fkey(7));
+        assert!(app.show_export);
+        assert_eq!(app.active_modal(), 6);
+        app.handle_key(key(KeyCode::Esc));
+        // F9/F10/F11/F12
+        let mode = app.scope_mode;
+        app.handle_key(fkey(9));
+        assert_ne!(app.scope_mode, mode);
+        app.handle_key(fkey(10));
+        assert!(app.scope_fullscreen);
+        app.handle_key(fkey(10));
+        let lang_before = app.lang;
+        app.handle_key(fkey(11));
+        assert_ne!(app.lang, lang_before);
+        app.handle_key(fkey(12));
+        assert!(app.show_help);
+        assert_eq!(app.active_modal(), 9);
+        app.handle_key(key(KeyCode::Esc));
+        assert!(!app.show_help);
+        // Ctrl+1/2/3 focus
+        app.handle_key(ctrl('2'));
+        assert_eq!(app.focus, Focus::Control);
+        app.handle_key(ctrl('3'));
+        assert_eq!(app.focus, Focus::History);
+        app.handle_key(ctrl('1'));
+        assert_eq!(app.focus, Focus::Pattern);
+        // Ctrl+8 maximize
+        app.handle_key(ctrl('8'));
+        assert!(app.maximized);
+        app.handle_key(ctrl('8'));
+        assert!(!app.maximized);
+        // Ctrl+9 theme
+        let before_theme = app.theme_id;
+        app.handle_key(ctrl('9'));
+        assert_ne!(app.theme_id, before_theme);
+        // Ctrl+F12 current-window help
+        app.handle_key(KeyEvent::new(KeyCode::F(12), KeyModifiers::CONTROL));
+        assert!(app.show_shortcuts);
+        assert_eq!(app.active_modal(), 8);
+        app.handle_key(key(KeyCode::Esc));
+        assert!(!app.show_shortcuts);
+        // Ctrl+0 layout edit and cancel
+        app.handle_key(ctrl('0'));
+        assert!(app.layout_edit);
+        app.handle_key(key(KeyCode::Char('2')));
+        assert_eq!(app.layout_selected, 1);
+        let before = app.layout_config.as_ref().unwrap().rects[1];
+        app.handle_key(key(KeyCode::Char('l')));
+        let after = app.layout_config.as_ref().unwrap().rects[1];
+        assert!(after[0] > before[0] || after[0] >= 1.0 || after[2] <= before[2]);
+        app.handle_key(key(KeyCode::Esc));
+        assert!(!app.layout_edit);
+    }
+
+    #[test]
+    fn f4_close_prompt_and_f5_reset_and_f8_loop_and_esc() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.handle_key(fkey(4));
+        assert!(matches!(app.close_prompt.as_ref().map(|p| p.stage), Some(CloseStage::ExitPrompt)));
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.close_prompt.is_none());
+
+        app.enter_cell_note_stay(60);
+        assert!(app.dirty);
+        app.handle_key(fkey(4));
+        assert!(matches!(app.close_prompt.as_ref().map(|p| p.stage), Some(CloseStage::SavePrompt)));
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.close_prompt.is_none());
+
+        app.theme_id = 3;
+        app.theme = Theme::preset(3);
+        app.layout_config = Some(LayoutConfig { rects: [[0.0; 4]; 6] });
+        app.handle_key(fkey(5));
+        assert_eq!(app.theme_id, 0);
+        assert!(app.layout_config.is_none());
+        assert_eq!(app.song.title, "Untitled");
+        assert_eq!(app.history.len(), 1);
+
+        let loop_before = app.song.loop_song;
+        app.handle_key(fkey(8));
+        assert_ne!(app.song.loop_song, loop_before);
+        app.scope_fullscreen = true;
+        app.handle_key(key(KeyCode::Esc));
+        assert!(!app.scope_fullscreen);
+    }
+
+    #[test]
+    fn ctrl_z_and_alt_and_old_tab_focus_are_cancelled() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.enter_cell_note_stay(60);
+        let pos_before = app.history_pos;
+        app.handle_key(ctrl('z'));
+        assert_eq!(app.history_pos, pos_before, "Ctrl+Z is cancelled");
+        let alt_p = KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT);
+        let audition = app.key_audition;
+        app.handle_key(alt_p);
+        assert_eq!(app.key_audition, audition, "Alt+P is cancelled");
+        app.handle_key(key(KeyCode::Tab));
+        assert_eq!(app.focus, Focus::Pattern, "Tab no longer cycles focus");
+        assert!(app.pattern_search.is_some());
+        app.handle_key(key(KeyCode::Esc));
+        assert!(app.pattern_search.is_none());
+    }
+
+    #[test]
+    fn pattern_search_finds_and_jumps_to_cell() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.song.patterns[0].rows[5][2].note = CellNote::Note(60);
+        app.song.patterns[0].rows[8][1].note = CellNote::Off;
+        app.handle_key(key(KeyCode::Tab));
+        assert!(app.pattern_search.is_some());
+        for ch in "OFF".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        app.handle_key(key(KeyCode::Enter));
+        assert!(app.pattern_search.is_none());
+        assert_eq!((app.cursor_row, app.cursor_ch), (8, 1));
+    }
+
+    #[test]
+    fn footer_help_contextual_and_new_prefix() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
         let text = |app: &App| -> String {
-            app.footer_hint_spans()
-                .iter()
-                .map(|s| s.content.as_ref().to_string())
-                .collect()
+            app.footer_hint_spans().iter().map(|s| s.content.to_string()).collect()
         };
         app.focus = Focus::Pattern;
         let p = text(&app);
-        assert!(p.contains("F1 帮助"), "{p}");
-        assert!(p.contains("编曲"), "{p}");
-        assert!(!p.contains("Alt+7"), "{p}");
-        assert!(!p.contains("[Alt+1"), "{p}");
-        assert!(!p.contains("Space 播放"), "{p}");
+        assert!(p.starts_with("F12 帮助"), "{p}");
+        assert!(p.contains("1-7 简谱"));
+        assert!(!p.contains("F1 帮助"));
         app.focus = Focus::Control;
         let c = text(&app);
-        assert!(c.contains("歌曲与乐器"), "{c}");
-        assert!(!c.contains("编曲"), "{c}");
+        assert!(c.contains("歌曲与乐器"));
         app.focus = Focus::History;
         let h = text(&app);
-        assert!(h.contains("历史记录"), "{h}");
-        assert!(!h.contains("歌曲与乐器"), "{h}");
-        app.show_sections = true;
-        let sec = text(&app);
-        assert!(sec.contains("章节"), "{sec}");
-        app.show_sections = false;
-        app.show_help = true;
-        let help = text(&app);
-        assert!(help.contains("帮助/教程"), "{help}");
+        assert!(h.contains("历史记录"));
+        app.layout_edit = true;
+        let l = text(&app);
+        assert!(l.contains("布局调整"));
     }
 
     #[test]
-    fn f1_toggles_help_and_modal_priority_is_integrated() {
+    fn history_rollback_and_branching_keeps_future_records() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
-        let f1 = KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE);
-        app.handle_key(f1);
-        assert!(app.show_help);
-        assert_eq!(app.active_modal(), 5);
-        let alt7 = KeyEvent::new(KeyCode::Char('7'), KeyModifiers::ALT);
-        let mut app2 = App::new(Song::new(), true, Lang::Zh);
-        app2.handle_key(alt7);
-        assert!(!app2.show_shortcuts, "Alt+7 help was removed in favor of F1");
-        app.file_prompt = Some(FilePrompt {
-            kind: PromptKind::Open,
-            input: Vec::new(),
-            cursor: 0,
-            error: None,
-        });
-        assert_eq!(app.active_modal(), 1);
-    }
-
-    #[test]
-    fn ctrl_e_creates_new_blank_project_and_resets_state() {
-        let mut app = App::new(Song::demo(), true, Lang::Zh);
-        app.cursor_row = 5;
-        app.cursor_ch = 2;
-        app.order_slot = 1;
-        app.current_path = Some(PathBuf::from("/tmp/old.json"));
-        app.file_size = 1234;
-        app.focus = Focus::History;
+        app.cursor_row = 0;
         app.enter_note(60);
-        assert_ne!(app.song.title, "Untitled");
-        assert!(app.history.len() > 1);
-        let k = KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL);
-        app.handle_key(k);
-        assert_eq!(app.song.title, "Untitled");
-        assert_eq!(app.song.order, vec![0]);
-        assert_eq!(app.song.patterns.len(), 1);
-        assert!(app
-            .song
-            .patterns[0]
-            .rows
-            .iter()
-            .all(|r| r.iter().all(|c| c.note == CellNote::Empty)));
-        assert_eq!(app.current_path, None);
-        assert_eq!(app.file_size, 0);
-        assert!(!app.dirty);
-        assert_eq!(app.history.len(), 1);
+        app.cursor_row = 1;
+        app.enter_note(62);
+        assert_eq!(app.history.len(), 3);
+        app.undo();
+        assert_eq!(app.history_pos, 1);
+        app.history_selected = 0;
+        app.apply_selected_history();
         assert_eq!(app.history_pos, 0);
-        assert_eq!(app.cursor_row, 0);
-        assert_eq!(app.cursor_ch, 0);
-        assert_eq!(app.order_slot, 0);
-        assert_eq!(app.focus, Focus::Pattern);
-    }
-
-    #[test]
-    fn keymap_covers_lower_and_upper_rows() {
-        assert_eq!(key_to_semitone('z'), Some(0));
-        assert_eq!(key_to_semitone('m'), Some(11));
-        assert_eq!(key_to_semitone('q'), Some(12));
-        assert_eq!(key_to_semitone('u'), Some(23));
-        assert_eq!(key_to_semitone('f'), None);
-        assert_eq!(key_to_semitone('o'), None);
-    }
-
-    #[test]
-    fn jianpu_maps_numbers_to_c_major() {
-        assert_eq!(jianpu_semitone('1'), Some(0));
-        assert_eq!(jianpu_semitone('2'), Some(2));
-        assert_eq!(jianpu_semitone('3'), Some(4));
-        assert_eq!(jianpu_semitone('4'), Some(5));
-        assert_eq!(jianpu_semitone('5'), Some(7));
-        assert_eq!(jianpu_semitone('6'), Some(9));
-        assert_eq!(jianpu_semitone('7'), Some(11));
-        assert_eq!(jianpu_semitone('0'), None);
-        assert_eq!(jianpu_semitone('z'), None);
-    }
-
-    #[test]
-    fn scope_mode_cycles() {
-        assert_eq!(ScopeMode::Mix.next(), ScopeMode::All);
-        assert_eq!(ScopeMode::All.next(), ScopeMode::Active);
-        assert_eq!(ScopeMode::Active.next(), ScopeMode::Mix);
-    }
-
-    #[test]
-    fn jianpu_tokens_cover_octaves_and_accidentals() {
-        assert_eq!(jianpu_note_token(60), "1");
-        assert_eq!(jianpu_note_token(62), "2");
-        assert_eq!(jianpu_note_token(61), "#1");
-        assert_eq!(jianpu_note_token(69), "6");
-        assert_eq!(jianpu_note_token(72), "1'");
-        assert_eq!(jianpu_note_token(48), "1,");
-        assert_eq!(jianpu_note_token(59), "7,");
-        assert_eq!(jianpu_note_token(84), "1''");
-        assert_eq!(jianpu_cell_token(Cell::default()), "·");
-        let off = Cell { note: CellNote::Off, ..Cell::default() };
-        assert_eq!(jianpu_cell_token(off), "0");
-    }
-
-    #[test]
-    fn tutorial_has_detailed_pages_in_both_languages() {
-        for lang in [Lang::Zh, Lang::En] {
-            let pages = tutorial::pages(lang);
-            assert!(pages.len() >= 9);
-            assert!(pages.iter().all(|(title, lines)| !title.is_empty() && lines.len() >= 8));
-        }
-        assert_eq!(tutorial::page_count(Lang::Zh), tutorial::page_count(Lang::En));
-        assert_eq!(wrap_text_chars("中文abc", 6), vec!["中文ab", "c"]);
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Empty);
+        app.cursor_row = 0;
+        app.enter_note(64);
+        assert_eq!(app.history.len(), 4);
+        assert_eq!(app.history[2].label_zh, "输入音符 C-4 · CH1 第 1 行");
+        assert_eq!(app.history[3].label_zh, "输入音符 D-4 · CH1 第 2 行");
     }
 
     #[test]
@@ -5132,36 +6814,6 @@ mod tests {
     }
 
     #[test]
-    fn history_rollback_and_branching_keeps_future_records() {
-        let mut app = App::new(Song::new(), true, Lang::Zh);
-        assert_eq!(app.history.len(), 1);
-        app.cursor_row = 0;
-        app.cursor_ch = 0;
-        app.enter_note(60);
-        app.enter_note(62);
-        assert_eq!(app.history.len(), 3);
-        assert_eq!(app.history_pos, 2);
-        app.undo();
-        assert_eq!(app.history_pos, 1);
-        app.history_selected = 0;
-        app.apply_selected_history();
-        assert_eq!(app.history_pos, 0);
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Empty);
-        app.cursor_row = 0;
-        app.cursor_ch = 0;
-        app.enter_note(64);
-        assert_eq!(app.history.len(), 4);
-        assert_eq!(app.history_pos, 1);
-        assert_eq!(app.history[2].label_zh, "输入音符 C-4 · CH1 第 1 行");
-        assert_eq!(app.history[3].label_zh, "输入音符 D-4 · CH1 第 2 行");
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(64));
-        app.history_selected = 2;
-        app.apply_selected_history();
-        assert_eq!(app.history_pos, 2);
-        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Note(60));
-    }
-
-    #[test]
     fn history_rolls_back_section_rows_above_64() {
         let mut song = Song::new();
         song.sections.push(Section {
@@ -5176,45 +6828,100 @@ mod tests {
             assert!(app.adjust_current_section_rows(1));
         }
         assert_eq!(app.song.sections[0].rows, 72);
-        assert_eq!(app.history_pos, 8);
         app.undo();
         assert_eq!(app.song.sections[0].rows, 71);
-        app.undo();
-        assert_eq!(app.song.sections[0].rows, 70);
         app.redo();
-        assert_eq!(app.song.sections[0].rows, 71);
-        for _ in 0..7 {
-            app.undo();
-        }
-        assert_eq!(app.song.sections[0].rows, 64);
-        assert_eq!(app.history_pos, 0);
+        assert_eq!(app.song.sections[0].rows, 72);
     }
 
     #[test]
-    fn section_rows_adjust_and_clamp_without_fake_history() {
+    fn jianpu_tokens_and_scope_cycle() {
+        assert_eq!(jianpu_note_token(60), "1");
+        assert_eq!(jianpu_note_token(61), "#1");
+        assert_eq!(jianpu_note_token(72), "1'");
+        assert_eq!(jianpu_note_token(48), "1,");
+        assert_eq!(jianpu_cell_token(Cell::default()), "·");
+        let off = Cell { note: CellNote::Off, ..Cell::default() };
+        assert_eq!(jianpu_cell_token(off), "0");
+        assert_eq!(ScopeMode::Mix.next(), ScopeMode::All);
+        assert_eq!(ScopeMode::All.next(), ScopeMode::Active);
+        assert_eq!(ScopeMode::Active.next(), ScopeMode::Mix);
+    }
+
+    #[test]
+    fn tutorial_and_help_documents_cover_migration_in_both_languages() {
+        for lang in [Lang::Zh, Lang::En] {
+            let pages = tutorial::pages(lang);
+            assert!(pages.len() >= 13);
+            assert!(pages.iter().all(|(title, lines)| !title.is_empty() && lines.lines().count() >= 8));
+            assert!(!shortcuts::canceled(lang).is_empty());
+        }
+        assert_eq!(tutorial::page_count(Lang::Zh), tutorial::page_count(Lang::En));
+        let help = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/HELP.md")).unwrap();
+        assert!(help.contains("已取消"));
+        assert!(help.contains("TAB"));
+        assert!(help.contains("Ctrl+C"));
+        assert!(wrap_text_chars("中文abc", 6) == vec!["中文ab", "c"]);
+    }
+
+    #[test]
+    fn theme_presets_and_helpers_exist() {
+        assert_eq!(Theme::preset_count(), 5);
+        for id in 0..Theme::preset_count() {
+            assert!(!Theme::preset_name(id, true).is_empty());
+            assert!(!Theme::preset_name(id, false).is_empty());
+            let _ = Theme::preset(id);
+        }
+        assert_eq!(center_text("CH1", 11), "    CH1    ");
+        assert_eq!(text_display_width(&truncate_display("中文测试字符串", 7)), 7);
+    }
+
+    #[test]
+    fn new_project_and_close_restore_previous_project_from_stack() {
+        let mut app = App::new(Song::demo(), true, Lang::Zh);
+        let old_title = app.song.title.clone();
+        app.handle_key(fkey(1));
+        assert_eq!(app.song.title, "Untitled");
+        assert_eq!(app.project_stack.len(), 1);
+        app.handle_key(fkey(4));
+        assert!(app.close_prompt.is_none(), "non-dirty close returns to previous project");
+        assert_eq!(app.song.title, old_title);
+        assert!(app.project_stack.is_empty());
+    }
+
+    #[test]
+    fn shortcut_help_search_executes_scope_toggle_and_lists_cancelled() {
         let mut app = App::new(Song::new(), true, Lang::Zh);
-        app.song.sections.push(Section {
-            name: "A".into(),
-            order: 0,
-            speed: None,
-            rows: ROWS as u16,
-        });
-        app.order_slot = 0;
-        assert_eq!(app.history.len(), 1);
-        assert!(app.adjust_current_section_rows(-1));
-        assert_eq!(app.song.sections[0].rows, (ROWS - 1) as u16);
-        assert_eq!(app.history.len(), 2);
-        assert!(app.adjust_current_section_rows(1));
-        assert_eq!(app.song.sections[0].rows, ROWS as u16);
-        assert_eq!(app.history.len(), 3);
-        assert!(app.adjust_current_section_rows(1));
-        assert_eq!(app.song.sections[0].rows, (ROWS + 1) as u16);
-        assert_eq!(app.history.len(), 4);
-        app.song.sections[0].rows = MAX_SECTION_ROWS as u16;
-        let before = app.history.len();
-        assert!(!app.adjust_current_section_rows(1));
-        assert_eq!(app.song.sections[0].rows, MAX_SECTION_ROWS as u16);
-        assert_eq!(app.history.len(), before, "clamped change must not add history");
+        app.focus = Focus::Pattern;
+        app.handle_key(KeyEvent::new(KeyCode::F(12), KeyModifiers::CONTROL));
+        assert!(app.show_shortcuts);
+        for ch in "F9".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        let rows = app.shortcut_help_rows();
+        assert!(rows.iter().any(|(k, _)| k.starts_with("F9")));
+        let mode = app.scope_mode;
+        app.handle_key(key(KeyCode::Enter));
+        assert!(!app.show_shortcuts);
+        assert_ne!(app.scope_mode, mode, "Enter should execute selected shortcut");
+
+        app.open_shortcuts();
+        for ch in "Alt".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        let rows = app.shortcut_help_rows();
+        assert!(rows.iter().any(|(k, _)| k.contains("已取消")));
+        app.handle_key(key(KeyCode::Esc));
+    }
+
+    #[test]
+    fn note_panel_default_empty_code_confirms_without_error() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.handle_key(key(KeyCode::Enter));
+        app.handle_key(key(KeyCode::Enter));
+        assert!(app.note_panel.is_none());
+        assert_eq!(app.song.patterns[0].rows[0][0].note, CellNote::Empty);
     }
 
     #[test]

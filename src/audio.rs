@@ -86,14 +86,25 @@ impl AudioCore {
             .collect();
     }
 
+    #[allow(dead_code)]
     pub fn play(&mut self, start_order: usize, start_row: usize) {
-        let r = Renderer::new(
+        self.play_with_loop(start_order, start_row, None);
+    }
+
+    pub fn play_with_loop(
+        &mut self,
+        start_order: usize,
+        start_row: usize,
+        row_loop: Option<(usize, usize, usize)>,
+    ) {
+        let mut r = Renderer::new(
             self.song.clone(),
             self.sample_rate,
             start_order,
             start_row,
             self.song.loop_song,
         );
+        r.set_row_loop(row_loop);
         self.last_info = r.info();
         self.last_info.playing = true;
         self.last_info.finished = false;
@@ -436,8 +447,21 @@ impl AudioHandle {
         }
     }
 
+    #[allow(dead_code)]
     pub fn play(&self, start_order: usize, start_row: usize) {
         self.core.lock().unwrap().play(start_order, start_row);
+    }
+
+    pub fn play_with_loop(
+        &self,
+        start_order: usize,
+        start_row: usize,
+        row_loop: Option<(usize, usize, usize)>,
+    ) {
+        self.core
+            .lock()
+            .unwrap()
+            .play_with_loop(start_order, start_row, row_loop);
     }
 
     pub fn stop(&self) {

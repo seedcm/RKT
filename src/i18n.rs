@@ -20,6 +20,7 @@ impl Lang {
         if self.is_zh() { zh } else { en }
     }
 
+    #[allow(dead_code)]
     pub fn toggle(&mut self) {
         *self = match self {
             Lang::En => Lang::Zh,
@@ -91,6 +92,8 @@ fn legacy_config_path() -> Option<PathBuf> {
 struct ConfigFile {
     lang: Option<String>,
     key_audition: Option<bool>,
+    #[serde(default)]
+    theme: Option<usize>,
 }
 
 fn read_config(path: Option<PathBuf>) -> Option<ConfigFile> {
@@ -119,15 +122,35 @@ pub fn load_key_audition() -> bool {
         .unwrap_or(true)
 }
 
+pub fn load_theme_id() -> usize {
+    read_config(config_path())
+        .or_else(|| read_config(legacy_config_path()))
+        .and_then(|cfg| cfg.theme)
+        .unwrap_or(0)
+}
+
+pub fn save_theme_id(id: usize) {
+    save_preferences_with_theme(current_lang_for_save(), load_key_audition(), id);
+}
+
+fn current_lang_for_save() -> Lang {
+    load_preference().unwrap_or(Lang::Zh)
+}
+
 pub fn save_preferences(lang: Lang, key_audition: bool) {
+    save_preferences_with_theme(lang, key_audition, load_theme_id());
+}
+
+pub fn save_preferences_with_theme(lang: Lang, key_audition: bool, theme: usize) {
     let Some(path) = config_path() else { return; };
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let body = format!(
-        "{{\"lang\":\"{}\",\"key_audition\":{}}}\n",
+        "{{\"lang\":\"{}\",\"key_audition\":{},\"theme\":{}}}\n",
         lang.code(),
-        key_audition
+        key_audition,
+        theme
     );
     let _ = fs::write(path, body);
 }
