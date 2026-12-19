@@ -1128,10 +1128,10 @@ impl App {
         }
         let rows = self.shortcut_help_rows();
         match key.code {
-            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                 self.shortcuts_selected = self.shortcuts_selected.saturating_sub(1);
             }
-            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
                 if !rows.is_empty() {
                     self.shortcuts_selected = (self.shortcuts_selected + 1).min(rows.len() - 1);
                 }
@@ -3141,15 +3141,15 @@ impl App {
     }
 
     fn pattern_search_matches(&self, query: &str) -> Vec<(usize, usize)> {
-        let q = query.trim().to_ascii_uppercase();
+        let q = query.trim().to_lowercase();
         let mut out = Vec::new();
         let pat = self.pattern_index();
         let Some(pattern) = self.song.patterns.get(pat) else { return out; };
         for (row, cells) in pattern.rows.iter().enumerate() {
             for (ch, cell) in cells.iter().enumerate() {
-                let note = cell.note_text().to_ascii_uppercase();
-                let inst = cell.inst_text().to_ascii_uppercase();
-                let eff = cell.effect_text().to_ascii_uppercase();
+                let note = cell.note_text().to_ascii_lowercase();
+                let inst = cell.inst_text().to_ascii_lowercase();
+                let eff = cell.effect_text().to_ascii_lowercase();
                 let full = format!("{note}{inst}{eff}");
                 let hay = format!("{note} {inst} {eff} {full}");
                 let note_empty = cell.note == CellNote::Empty;
@@ -3164,6 +3164,39 @@ impl App {
             }
         }
         out
+    }
+
+    fn pattern_search_entry_text(&self, row: usize, ch: usize, width: usize) -> String {
+        let pat = self.pattern_index();
+        let cell = self
+            .song
+            .patterns
+            .get(pat)
+            .and_then(|p| p.rows.get(row))
+            .and_then(|r| r.get(ch))
+            .copied()
+            .unwrap_or_default();
+        let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
+        let jianpu = jianpu_cell_token(cell);
+        let inst = self.cell_preview_instrument(&cell, ch);
+        let engine = self.song.effective_engine(ch, inst.synth);
+        let zh = self.lang.is_zh();
+        let engine_label = engine.label_in(zh);
+        let note_opt = match cell.note {
+            CellNote::Note(m) => Some(m),
+            _ => None,
+        };
+        let hw = hardware_code(&inst, note_opt, engine);
+        let text = format!(
+            " CH{} row {:03}  {code}  {} {}  {} · {}",
+            ch + 1,
+            row + 1,
+            self.tr("JP", "简"),
+            jianpu,
+            engine_label,
+            hw
+        );
+        truncate_display(&text, width.max(1))
     }
 
     fn handle_pattern_search_key(&mut self, key: KeyEvent) -> bool {
@@ -3277,29 +3310,28 @@ impl App {
             Span::styled("▌", theme.selected_bold_style()),
             Span::styled(format!("  ({} {})", matches.len(), self.tr("matches", "个匹配")), theme.muted_style()),
         ]));
-        lines.push(Line::from(Span::styled(
-            format!(
-                " {} CH{} row {} · {}",
+        let cur_jp = jianpu_cell_token(cur_cell);
+        let cur_inst = self.cell_preview_instrument(&cur_cell, self.cursor_ch);
+        let cur_engine = self.song.effective_engine(self.cursor_ch, cur_inst.synth);
+        let cur_code = format!("{}{}{}", cur_cell.note_text(), cur_cell.inst_text(), cur_cell.effect_text());
+        let cur_line = truncate_display(
+            &format!(
+                " {} CH{} row {} · {cur_code} · {} {} · {}",
                 self.tr("Current cell:", "当前格："),
                 self.cursor_ch + 1,
                 self.cursor_row + 1,
-                format_args!("{}{}{}", cur_cell.note_text(), cur_cell.inst_text(), cur_cell.effect_text())
+                self.tr("JP", "简"),
+                cur_jp,
+                cur_engine.label_in(self.lang.is_zh())
             ),
-            theme.muted_style(),
-        )));
+            inner.width as usize,
+        );
+        lines.push(Line::from(Span::styled(cur_line, theme.muted_style())));
         let list_h = inner.height.saturating_sub(3) as usize;
-        let start = if selected >= list_h { selected + 1 - list_h } else { 0 };
+        let start = centered_list_start(selected, matches.len(), list_h);
+        let width = inner.width as usize;
         for (idx, (row, ch)) in matches.iter().enumerate().skip(start).take(list_h) {
-            let cell = self
-                .song
-                .patterns
-                .get(pat)
-                .and_then(|p| p.rows.get(*row))
-                .and_then(|r| r.get(*ch))
-                .copied()
-                .unwrap_or_default();
-            let code = format!("{}{}{}", cell.note_text(), cell.inst_text(), cell.effect_text());
-            let text = format!(" CH{} row {:03}  {code}", ch + 1, row + 1);
+            let text = self.pattern_search_entry_text(*row, *ch, width);
             let style = if idx == selected {
                 theme.selected_style()
             } else {
@@ -3309,8 +3341,8 @@ impl App {
         }
         lines.push(Line::from(Span::styled(
             self.tr(
-                "↑↓ select · Enter jump to cell · Tab/Esc close · type note keyword (e.g. C-4, 445, OFF)",
-                "↑↓ 选择 · Enter 跳转到格子 · Tab/Esc 关闭 · 输入音符关键字（如 C-4、445、OFF）",
+                "↑↓ select (cursor centered) · Enter jump · Tab/Esc close · case-insensitive keyword e.g. c-4/off/445",
+                "↑↓ 选择（光标保持中部）· Enter 跳转 · Tab/Esc 关闭 · 不区分大小写关键字，如 c-4/off/445",
             ),
             theme.muted_style(),
         )));
@@ -3768,14 +3800,14 @@ impl App {
                 }
                 changed = true;
             }
-            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                 if let Some(cfg) = self.layout_config.as_mut() {
                     let r = &mut cfg.rects[self.layout_selected.min(5)];
                     r[1] = (r[1] - dy).clamp(0.0, (1.0 - r[3]).max(0.0));
                 }
                 changed = true;
             }
-            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
                 if let Some(cfg) = self.layout_config.as_mut() {
                     let r = &mut cfg.rects[self.layout_selected.min(5)];
                     r[1] = (r[1] + dy).clamp(0.0, (1.0 - r[3]).max(0.0));
@@ -3872,10 +3904,10 @@ impl App {
                 self.tutorial_page = (self.tutorial_page + 1) % count;
                 self.tutorial_scroll = 0;
             }
-            KeyCode::Up | KeyCode::Char('j') | KeyCode::Char('J') => {
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                 self.tutorial_scroll = self.tutorial_scroll.saturating_sub(1);
             }
-            KeyCode::Down | KeyCode::Char('k') | KeyCode::Char('K') => {
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
                 self.tutorial_scroll = self.tutorial_scroll.saturating_add(1);
             }
             KeyCode::PageUp => self.tutorial_scroll = self.tutorial_scroll.saturating_sub(10),
@@ -4020,8 +4052,8 @@ impl App {
             KeyCode::Up => Some(-1),
             KeyCode::Down => Some(1),
             _ => match lower {
-                Some('j') => Some(-1),
-                Some('k') => Some(1),
+                Some('j') => Some(1),
+                Some('k') => Some(-1),
                 _ => None,
             },
         };
@@ -6043,6 +6075,16 @@ fn shortcut_to_key_event(label: &str) -> Option<KeyEvent> {
     Some(KeyEvent::new(code, mods))
 }
 
+fn centered_list_start(selected: usize, len: usize, height: usize) -> usize {
+    if len == 0 || height == 0 || len <= height {
+        return 0;
+    }
+    let half = height.saturating_sub(1) / 2;
+    selected
+        .saturating_sub(half)
+        .min(len.saturating_sub(height))
+}
+
 fn config_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -6728,6 +6770,72 @@ mod tests {
         assert!(app.pattern_search.is_some());
         app.handle_key(key(KeyCode::Esc));
         assert!(app.pattern_search.is_none());
+    }
+
+    #[test]
+    fn j_and_k_swap_up_and_down_in_pattern_control_and_help() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.cursor_row = 5;
+        app.handle_key(key(KeyCode::Char('j')));
+        assert_eq!(app.cursor_row, 6, "j moves down");
+        app.handle_key(key(KeyCode::Char('K')));
+        assert_eq!(app.cursor_row, 5, "uppercase K moves up");
+        app.handle_key(key(KeyCode::Down));
+        assert_eq!(app.cursor_row, 6, "arrow Down stays down");
+        app.handle_key(key(KeyCode::Up));
+        assert_eq!(app.cursor_row, 5, "arrow Up stays up");
+
+        app.focus = Focus::Control;
+        app.control_row = 2;
+        app.handle_key(key(KeyCode::Char('j')));
+        assert_eq!(app.control_row, 3, "j selects next setting");
+        app.handle_key(key(KeyCode::Char('k')));
+        assert_eq!(app.control_row, 2, "k selects previous setting");
+    }
+
+    #[test]
+    fn tab_search_is_case_insensitive_and_shows_engine_hardware_and_jianpu() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.focus = Focus::Pattern;
+        app.song.patterns[0].rows[2][0].note = CellNote::Note(60);
+        app.song.patterns[0].rows[2][0].inst = Some(0);
+        app.song.patterns[0].rows[2][0].effect = Effect::VolumeSlide(0x03);
+        app.song.patterns[0].rows[4][1].note = CellNote::Off;
+        assert_eq!(
+            app.pattern_search_matches("c-4"),
+            app.pattern_search_matches("C-4")
+        );
+        assert!(app.pattern_search_matches("c-4").contains(&(2, 0)));
+        assert_eq!(
+            app.pattern_search_matches("off"),
+            app.pattern_search_matches("OFF")
+        );
+        assert!(app.pattern_search_matches("off").contains(&(4, 1)));
+        assert_eq!(
+            app.pattern_search_matches("a03"),
+            app.pattern_search_matches("A03")
+        );
+        assert!(app.pattern_search_matches("a03").contains(&(2, 0)));
+
+        let entry = app.pattern_search_entry_text(2, 0, 200);
+        assert!(entry.contains("C-401A03"), "{entry}");
+        assert!(entry.contains("简 1"), "missing jianpu info: {entry}");
+        let inst = app.cell_preview_instrument(&app.song.patterns[0].rows[2][0], 0);
+        let engine = app.song.effective_engine(0, inst.synth);
+        assert!(entry.contains(engine.label_in(true)), "missing engine info: {entry}");
+        let hw = hardware_code(&inst, Some(60), engine);
+        assert!(entry.contains(&hw), "missing hardware code: {entry}");
+    }
+
+    #[test]
+    fn search_list_centering_helper_keeps_cursor_middle() {
+        assert_eq!(centered_list_start(10, 50, 10), 6);
+        assert_eq!(centered_list_start(0, 50, 10), 0);
+        assert_eq!(centered_list_start(49, 50, 10), 40);
+        assert_eq!(centered_list_start(2, 3, 10), 0);
+        assert_eq!(centered_list_start(0, 0, 10), 0);
+        assert_eq!(centered_list_start(3, 20, 1), 3);
     }
 
     #[test]

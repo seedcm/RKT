@@ -24,7 +24,7 @@ const ZH: &[(&str, &str)] = &[
 第一次使用：
   1) 按 Space 播放示例曲，观察播放行与示波器。
   2) 按 Ctrl+2 聚焦歌曲与乐器；↑↓ 选择，←→ 调整 BPM / 合成器 / ADSR。
-  3) 按 Ctrl+1 回到编曲；方向键或 h/j/k/l 移动光标。
+  3) 按 Ctrl+1 回到编曲；方向键或 h/k/j/l 移动光标（k 上、j 下）。
   4) 按 1-7 以简谱输入音符；Enter 打开音符/效果代码面板；f 试听格，g 试听行。
   5) 按 F7 / Ctrl+D 打开导出面板；F12 或 ? 打开教程；Ctrl+F12 搜索当前窗口快捷键。"#,
     ),
@@ -51,7 +51,7 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+9 — 循环切换主题（保存到配置，下次启动自动读取）
   Ctrl+0 — 手动布局模式（调整窗口位置与大小，再按保存，下次启动自动读取）
   h / ←、l / → — 左/右移动一格或通道；其他窗口可调设置时降低/提高值
-  j / ↑、k / ↓ — 上/下移动一格；其他窗口选择上一项/下一项
+  k / ↑、j / ↓ — 上/下移动一格；其他窗口选择上一项/下一项
 
 旧快捷键已取消并统一记录在 HELP.md 的“已取消快捷键与功能”列表。"#,
     ),
@@ -65,7 +65,7 @@ const ZH: &[(&str, &str)] = &[
   9 — 记录循环段落终点
   Enter — 打开音符 / 效果代码面板（例如 C-404445、G-403047、OFF）
   \\ — 按键发声 开 / 关（默认开启）
-  Tab — 打开音符搜索面板（关键字搜索所有通道匹配格；Enter 跳转）
+  Tab — 打开音符搜索面板（不区分大小写关键字搜索所有通道；结果行显示简谱与引擎/硬件编码；光标保持中部；Enter 跳转）
   = / - — 增加 / 降低 BPM
   u / d — 增加 / 降低当前格音符八度
   Backspace — 删除当前格内容，保留效果
@@ -151,7 +151,7 @@ const ZH: &[(&str, &str)] = &[
   · Ctrl+8 最大化当前焦点窗口（隐藏其他窗口），再按恢复。
   · Ctrl+0 进入布局调整模式：
     1-6 选择窗口（1 示波器、2 编曲、3 简谱、4 硬件、5 歌曲与乐器、6 历史记录）
-    ←→↑↓ 或 h/j/k/l 移动位置； - / = 调整宽度； [ / ] 调整高度
+    ←→↑↓ 或 h/k/j/l 移动位置（k 上、j 下）； - / = 调整宽度； [ / ] 调整高度
     Ctrl+0 结束并保存到 ~/.config/rkt/layout.json（下次启动自动加载）
     Esc 取消本次调整并恢复进入前的布局。"#,
     ),
@@ -183,7 +183,7 @@ const ZH: &[(&str, &str)] = &[
     (
         "歌曲与乐器面板",
         r#"通过 Ctrl+2 聚焦歌曲与乐器窗口（Ctrl+1 回编曲，Ctrl+3 到历史）：
-  ↑ / ↓ 或 j / k — 选择 36 个设置项（↑=j，↓=k）
+  ↑ / ↓ 或 k / j — 选择 36 个设置项（↑=k，↓=j）
   ← / → 或 h / l — 调整当前项数值（即时生效；按键发声开启时试听）
   · 第 1-2 项：BPM、全局 Speed（ticks/行）
   · 第 3 项：输入八度（中央 C 基准 MIDI 60），同时用于 1-7 简谱输入
@@ -228,7 +228,7 @@ const ZH: &[(&str, &str)] = &[
         "编曲教学：节奏与旋律",
         r#"基础步骤：
   1) 选 BPM 120~150、Speed 4~6；用 Ctrl+2 聚焦歌曲与乐器调整，Ctrl+1 回编曲。
-  2) 用方向键或 h/j/k/l 定位行与通道。
+  2) 用方向键或 h/k/j/l 定位行与通道（k 上、j 下）。
   3) 按 1-7 输入简谱音符，u/d 调整当前格八度，0 写 OFF，Backspace 删音符保留效果。
   4) 用 x 删除一行、o 在下方插入一行，重塑节奏与过门。
   5) 用 c/v 复制粘贴动机，快速重复短句。
@@ -304,6 +304,7 @@ const ZH: &[(&str, &str)] = &[
   · 旧的 8/9 调整输入八度 → 改为循环段落起止记录（u/d 调整当前格音符八度）。
   · 旧的 Ctrl+Z / Ctrl+Y → 取消；编曲窗口 z/t 回滚/恢复历史。
   · 旧的 Alt+* 全部取消（部分功能仍在控制面板；静音 s、按键发声 \\ 有新键）。
+  · j/k 功能已对调：k=上移（↑），j=下移（↓），与方向键保持一致；规范文件已同步。
   · 历史面板 Enter 回滚、PgUp/PgDn/Home/End 旧快捷键取消；保留 Ctrl+3 聚焦显示。
   · Ctrl+C 退出未在规范中定义，暂作为应急退出保留，已在 HELP.md 单独列出待确认。
 
@@ -336,7 +337,7 @@ Layout:
 First steps:
   1) Press Space to play the demo; watch the play row and scopes.
   2) Ctrl+2 focuses Song & Instrument; ↑↓ select, ←→ adjust BPM/synth/ADSR.
-  3) Ctrl+1 returns to Pattern; arrows or h/j/k/l move the cursor.
+  3) Ctrl+1 returns to Pattern; arrows or h/k/j/l move the cursor (k up, j down).
   4) Type 1-7 for jianpu notes; Enter opens the note/effect code panel; f cell, g row.
   5) F7 / Ctrl+D opens Export; F12 or ? opens this tutorial; Ctrl+F12 searches window help."#,
     ),
@@ -363,7 +364,7 @@ First steps:
   Ctrl+9 — cycle theme (saved; loaded on next start)
   Ctrl+0 — manual layout mode (move/resize windows; press again to save; loaded next start)
   h / ←, l / → — move left/right one cell or channel; adjust value down/up on other windows' settings
-  j / ↑, k / ↓ — move up/down one row; select previous/next setting in other windows
+  k / ↑, j / ↓ — move up/down one row; select previous/next setting in other windows
 
 Cancelled legacy shortcuts are listed separately in HELP.md."#,
     ),
@@ -377,7 +378,7 @@ Cancelled legacy shortcuts are listed separately in HELP.md."#,
   9 — record loop range end
   Enter — open note / effect code panel (e.g. C-404445, G-403047, OFF)
   \\ — toggle key audition (default on)
-  Tab — open note keyword search panel (search all channels/cells; Enter jumps)
+  Tab — open case-insensitive note keyword search panel (rows show jianpu + engine/hardware code; cursor centered; Enter jumps)
   = / - — increase / decrease BPM
   u / d — raise / lower current cell note octave
   Backspace — delete current cell content, keep effect
@@ -463,7 +464,7 @@ Maximize & custom layout:
   · Ctrl+8 maximizes focused window (others hidden), press again to restore.
   · Ctrl+0 enters layout edit mode:
     1-6 select window (1 Scope, 2 Pattern, 3 Jianpu, 4 Hardware, 5 Song/Instrument, 6 History)
-    ←→↑↓ or h/j/k/l move; - / = width; [ / ] height
+    ←→↑↓ or h/k/j/l move (k up, j down); - / = width; [ / ] height
     Ctrl+0 finishes and saves to ~/.config/rkt/layout.json (auto-loaded next start)
     Esc cancels this edit and restores the layout from before entering."#,
     ),
@@ -492,7 +493,7 @@ Audio & encoding:
     (
         "Song & Instrument Panel",
         r#"Focus Song & Instrument with Ctrl+2 (Ctrl+1 Pattern, Ctrl+3 History):
-  ↑ / ↓ or j / k — select among 36 settings (↑=j, ↓=k)
+  ↑ / ↓ or k / j — select among 36 settings (↑=k, ↓=j)
   ← / → or h / l — adjust selected value (live; previews audio when key audition is on)
   · Items 1-2: BPM, global Speed (ticks/row)
   · Item 3: input octave (C4 = MIDI 60), also used for 1-7 jianpu input
@@ -536,7 +537,7 @@ Instrument parameters:
         "Composition: Rhythm & Melody",
         r#"Basic workflow:
   1) Pick BPM 120-150 and Speed 4-6; Ctrl+2 for Song & Instrument, Ctrl+1 back to Pattern.
-  2) Move with arrows or h/j/k/l to row/channel.
+  2) Move with arrows or h/k/j/l to row/channel (k up, j down).
   3) Press 1-7 for jianpu notes, u/d adjust cell octave, 0 writes OFF, Backspace deletes note keeping effect.
   4) Use x to delete a row and o to insert a row below to reshape rhythm/fills.
   5) Use c/v to copy/paste motifs.
@@ -612,6 +613,7 @@ Key migrations:
   · Old 8/9 input octave -> loop range start/end recording (u/d adjust current cell octave).
   · Old Ctrl+Z / Ctrl+Y -> cancelled; Pattern z/t undo/redo history.
   · All old Alt+* -> cancelled (settings remain in control panel; mute new s, audition new \\ in Pattern).
+  · j/k functions are swapped: k=up (↑), j=down (↓), matching arrow keys; spec document updated.
   · History Enter rollback and PgUp/PgDn/Home/End shortcuts cancelled; Ctrl+3 focus/view remains.
   · Ctrl+C quit is not in spec; retained as emergency quit and listed in HELP.md for review.
 

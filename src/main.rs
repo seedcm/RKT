@@ -63,7 +63,7 @@ TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: 
     Ctrl+8           maximize focused window / 最大化当前窗口
     Ctrl+9           cycle theme (saved) / 切换主题并保存
     Ctrl+0           layout edit mode (save to file) / 手动布局模式
-    h/← l/→ j/↑ k/↓  move / adjust value in other panels / 移动·调整数值
+    h/← l/→ k/↑ j/↓  move / adjust value in other panels / 移动·调整数值
     Ctrl+C           emergency quit (not in spec; listed in HELP.md) / 应急退出
     Pattern / 编曲:
     1-7              jianpu note entry / 简谱输入
@@ -71,7 +71,7 @@ TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: 
     0                OFF / 休止
     Enter            note/effect code panel (e.g. C-404445) / 音符效果代码面板
     \\               key audition on/off / 按键发声
-    Tab              note keyword search panel / 音符搜索面板
+    Tab              note keyword search (case-insensitive, jianpu + engine/HW info) / 音符搜索面板
     = / -            BPM + / - / BPM 增减
     u / d            cell note octave + / - / 当前格八度
     Backspace        delete note keep effect / 删音符保留效果
