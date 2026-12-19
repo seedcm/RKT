@@ -109,7 +109,8 @@ const ZH: &[(&str, &str)] = &[
 效果：0xx Arpeggio、4xx Vibrato、1xx SlideUp、2xx SlideDown、Axx VolumeSlide。
 
 面板操作：
-  · 实时提示：光标位于音符字段时列出全部支持的音符（含 OFF / ... / ---）；音符输入完成（光标到乐器字段）后列出全部乐器编号与名称；乐器输入完成后列出全部效果类型与参数范围；光标移回前面字段时提示随之切换。提示每项按“具体编码：说明”显示，不显示括号，每项用 | 分隔，例如 C-4：do|C#4：#do|OFF：休止。
+  · 实时提示：光标位于音符字段时列出全部支持的音符（含 OFF / ... / ---）；音符输入完成（光标到乐器字段）后列出全部乐器编号与名称；乐器输入完成后列出全部效果类型与参数范围；光标移回前面字段时提示随之切换。提示每项按“具体编码：说明”显示，不显示括号，每项用“空格+||+空格”分隔，例如 C-4：do || C#4：#do || OFF：休止。输入区可用 ←/→ 将光标移到任意字符位置并单独修改该位置的值，提示随光标位置实时切换。
+  · 光标定位编辑：←/→ 或 Home/End 移动光标，显示的实际光标 ▌ 跟随移动；在已有字符上直接输入会覆盖该位置的字符而不移动其他字符，Backspace 删除光标左侧字符，Delete 删除光标位置字符。
   Enter 写入当前格并关闭；Esc 关闭放弃；Backspace/Delete/←/→/Home/End 编辑；
   Ctrl+U 清空输入。输入错误时面板底部显示错误信息，不关闭面板。"#,
     ),
@@ -426,7 +427,8 @@ Instrument: 01.. (matches Song & Instrument panel numbering).
 Effects: 0xx Arpeggio, 4xx Vibrato, 1xx SlideUp, 2xx SlideDown, Axx VolumeSlide.
 
 Panel keys:
-  · Live hints: cursor in note field lists all supported notes (incl. OFF / ... / ---); after completing the note (cursor enters instrument) it lists all instruments; after completing the instrument it lists all effects; moving cursor back switches hints accordingly. Each item uses code:description with no parentheses, separated by |, e.g. C-4:do|C#4:#do|OFF:rest.
+  · Live hints: cursor in note field lists all supported notes (incl. OFF / ... / ---); after completing the note (cursor enters instrument) it lists all instruments; after completing the instrument it lists all effects; moving cursor back switches hints accordingly. Each item uses code:description with no parentheses, separated by space+||+space, e.g. C-4:do || C#4:#do || OFF:rest. Use ←/→ to move the cursor to any character and overwrite that position; hints switch with cursor position.
+  · Cursor editing: ←/→ or Home/End move the visible ▌ cursor; typing over an existing character replaces it in place, Backspace deletes left, Delete deletes at cursor.
   Enter writes cell and closes; Esc closes without writing;
   Backspace/Delete/←/→/Home/End edit; Ctrl+U clears input.
   Invalid codes show an error line and keep the panel open."#,

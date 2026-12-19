@@ -167,6 +167,16 @@ enum NoteField {
     Effect,
 }
 
+fn note_panel_input_window(input: &[char], cursor: usize, input_w: usize) -> (String, String) {
+    let cursor = cursor.min(input.len());
+    let input_w = input_w.max(1);
+    let start = if cursor > input_w { cursor - input_w } else { 0 };
+    let end = (start + input_w).min(input.len());
+    let before: String = input[start..cursor.min(end)].iter().collect();
+    let after: String = input[cursor.min(end)..end].iter().collect();
+    (before, after)
+}
+
 fn note_panel_field(input: &[char], cursor: usize) -> NoteField {
     let cursor = cursor.min(input.len());
     let expected = [3usize, 2usize, 3usize];
@@ -3089,7 +3099,7 @@ impl App {
         match field {
             NoteField::Note => (
                 if zh { "音符".to_string() } else { "Note".to_string() },
-                self.supported_note_tokens().join("|"),
+                self.supported_note_tokens().join(" || "),
             ),
             NoteField::Instrument => {
                 let mut items: Vec<String> = Vec::new();
@@ -3102,7 +3112,7 @@ impl App {
                 }
                 (
                     if zh { "乐器".to_string() } else { "Instrument".to_string() },
-                    items.join("|"),
+                    items.join(" || "),
                 )
             }
             NoteField::Effect => {
@@ -3127,7 +3137,7 @@ impl App {
                 };
                 (
                     if zh { "效果".to_string() } else { "Effect".to_string() },
-                    items.join("|"),
+                    items.join(" || "),
                 )
             }
         }
@@ -3234,7 +3244,11 @@ impl App {
                 self.note_panel = Some(panel);
             }
             KeyCode::Char(c) if !ctrl && !c.is_control() => {
-                panel.input.insert(panel.cursor, c);
+                if panel.cursor < panel.input.len() && !panel.input[panel.cursor].is_whitespace() {
+                    panel.input[panel.cursor] = c;
+                } else {
+                    panel.input.insert(panel.cursor, c);
+                }
                 panel.cursor += 1;
                 panel.error = None;
                 self.note_panel = Some(panel);
@@ -3257,10 +3271,8 @@ impl App {
         let inner = block.inner(area);
         frame.render_widget(block, area);
         if inner.height == 0 || inner.width == 0 { return; }
-        let input_w = inner.width.saturating_sub(4) as usize;
-        let start = panel.cursor.saturating_sub(input_w);
-        let end = (start + input_w).min(panel.input.len());
-        let shown: String = panel.input[start..end].iter().collect();
+        let input_w = inner.width.saturating_sub(4).max(1) as usize;
+        let (before, after) = note_panel_input_window(&panel.input, panel.cursor, input_w);
         let field = note_panel_field(&panel.input, panel.cursor);
         let (field_title, hint_body) = self.note_support_hint(field);
         let mut lines: Vec<Line> = Vec::new();
@@ -3273,8 +3285,9 @@ impl App {
         )));
         lines.push(Line::from(vec![
             Span::styled(" > ", theme.accent_style()),
-            Span::styled(shown, theme.text_style()),
+            Span::styled(before, theme.text_style()),
             Span::styled("▌", theme.selected_bold_style()),
+            Span::styled(after, theme.text_style()),
         ]));
         if let Some(err) = &panel.error {
             lines.push(Line::from(Span::styled(format!(" ! {err}"), theme.error_style())));
@@ -6529,49 +6542,53 @@ fn format_search_row(values: &[String], widths: &[usize], gap: usize, marker: &s
 
 fn wrap_pipe_items(body: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
-    let items: Vec<&str> = body.split('|').collect();
+    let sep = " || ";
+    let sep_w = text_display_width(sep);
+    let items: Vec<&str> = body.split(sep).collect();
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut cur_w = 0usize;
+    let mut push_item_chunks = |lines: &mut Vec<String>, cur: &mut String, cur_w: &mut usize, item: &str| {
+        let iw = text_display_width(item);
+        if iw <= width {
+            *cur = item.to_string();
+            *cur_w = iw;
+        } else {
+            let chunks = wrap_words_display(item, width);
+            for (ci, chunk) in chunks.iter().enumerate() {
+                if ci + 1 < chunks.len() {
+                    lines.push(chunk.clone());
+                } else {
+                    *cur = chunk.clone();
+                    *cur_w = text_display_width(cur);
+                }
+            }
+        }
+    };
     for item in items {
         let iw = text_display_width(item);
         if cur.is_empty() {
-            if iw <= width {
-                cur = item.to_string();
-                cur_w = iw;
-            } else {
-                let chunks = wrap_words_display(item, width);
-                for (ci, chunk) in chunks.iter().enumerate() {
-                    if ci + 1 < chunks.len() {
-                        lines.push(chunk.clone());
-                    } else {
-                        cur = chunk.clone();
-                        cur_w = text_display_width(&cur);
-                    }
-                }
-            }
-        } else if cur_w + 1 + iw <= width {
-            cur.push('|');
+            push_item_chunks(&mut lines, &mut cur, &mut cur_w, item);
+        } else if cur_w + sep_w + iw <= width {
+            cur.push_str(sep);
             cur.push_str(item);
-            cur_w += 1 + iw;
-        } else {
-            cur.push('|');
+            cur_w += sep_w + iw;
+        } else if cur_w + sep_w <= width {
+            cur.push_str(sep);
             lines.push(cur);
             cur = String::new();
             cur_w = 0;
-            if iw <= width {
-                cur = item.to_string();
-                cur_w = iw;
+            push_item_chunks(&mut lines, &mut cur, &mut cur_w, item);
+        } else {
+            lines.push(cur);
+            cur = String::new();
+            cur_w = 0;
+            if sep_w + iw <= width {
+                cur.push_str(sep);
+                cur.push_str(item);
+                cur_w = sep_w + iw;
             } else {
-                let chunks = wrap_words_display(item, width);
-                for (ci, chunk) in chunks.iter().enumerate() {
-                    if ci + 1 < chunks.len() {
-                        lines.push(chunk.clone());
-                    } else {
-                        cur = chunk.clone();
-                        cur_w = text_display_width(&cur);
-                    }
-                }
+                push_item_chunks(&mut lines, &mut cur, &mut cur_w, item);
             }
         }
     }
@@ -6580,6 +6597,7 @@ fn wrap_pipe_items(body: &str, width: usize) -> Vec<String> {
     }
     lines
 }
+
 
 fn wrap_labeled_line(label: &str, value: &str, width: usize) -> Vec<String> {
     let prefix = format!("{label}: ");
@@ -7001,7 +7019,7 @@ mod tests {
         for token in ["C-4：do", "C#4：#do", "B-8：si", "OFF：休止", "...：清空音符", "---：清空音符"] {
             assert!(note_body.contains(token), "missing note hint {token}");
         }
-        assert!(note_body.contains('|'), "items must be separated by |");
+        assert!(note_body.contains(" || "), "items must be separated by ' || '");
         assert!(!note_body.contains('(') && !note_body.contains('（'), "no parentheses");
         let (inst_title, inst_body) = app.note_support_hint(NoteField::Instrument);
         assert!(inst_title.contains("乐器"));
@@ -7019,16 +7037,17 @@ mod tests {
         for token in ["---：无效果", "0xx：琶音", "1xx：滑音加", "2xx：滑音减", "4xx：颤音", "Axx：音量滑"] {
             assert!(eff_body.contains(token), "missing effect hint {token}");
         }
-        assert!(eff_body.contains('|'));
+        assert!(eff_body.contains(" || "));
         assert!(!eff_body.contains('(') && !eff_body.contains('（'), "no parentheses");
-        // Pipe-separated wrapping preserves item separators.
-        let wrapped = wrap_pipe_items("A-1：do|B-2：re|C-3：mi", 10);
+        // Space-pipe-separated wrapping preserves separators and widths.
+        let wrapped = wrap_pipe_items("A-1：do || B-2：re || C-3：mi", 14);
         assert!(wrapped.len() > 1);
         for line in &wrapped {
-            assert!(text_display_width(line) <= 10, "line too wide: {line}");
+            assert!(text_display_width(line) <= 14, "line too wide: {line}");
         }
         let joined: String = wrapped.join("");
-        assert_eq!(joined.matches('|').count(), 2, "all separators preserved: {wrapped:?}");
+        assert_eq!(joined.matches(" || ").count(), 2, "all separators preserved: {wrapped:?}");
+        assert_eq!(joined, "A-1：do || B-2：re || C-3：mi");
         // Realtime switching: clear -> Note, type complete note -> Instrument,
         // type complete instrument -> Effect.
         app.open_note_panel();
@@ -7049,6 +7068,61 @@ mod tests {
         app.note_panel.as_mut().unwrap().cursor = 2;
         let panel = app.note_panel.as_ref().unwrap();
         assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Note);
+    }
+
+    #[test]
+    fn note_panel_moves_cursor_and_overwrites_single_position_with_live_hints() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.open_note_panel();
+        app.handle_note_panel_key(ctrl('u'));
+        for ch in "C-404445".chars() {
+            app.handle_note_panel_key(key(KeyCode::Char(ch)));
+        }
+        {
+            let panel = app.note_panel.as_ref().unwrap();
+            assert_eq!(panel.input.iter().collect::<String>(), "C-404445");
+            assert_eq!(panel.cursor, 8);
+            assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Effect);
+        }
+        for _ in 0..5 {
+            app.handle_note_panel_key(key(KeyCode::Left));
+        }
+        {
+            let panel = app.note_panel.as_ref().unwrap();
+            assert_eq!(panel.cursor, 3);
+            assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Instrument);
+        }
+        app.handle_note_panel_key(key(KeyCode::Char('1')));
+        {
+            let panel = app.note_panel.as_ref().unwrap();
+            assert_eq!(panel.input.iter().collect::<String>(), "C-414445");
+            assert_eq!(panel.input.len(), 8, "overwrite must not shift/insert");
+            assert_eq!(panel.cursor, 4);
+            assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Instrument);
+        }
+        app.handle_note_panel_key(key(KeyCode::Left));
+        app.handle_note_panel_key(key(KeyCode::Left));
+        {
+            let panel = app.note_panel.as_ref().unwrap();
+            assert_eq!(panel.cursor, 2);
+            assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Note);
+        }
+        app.handle_note_panel_key(key(KeyCode::Char('5')));
+        {
+            let panel = app.note_panel.as_ref().unwrap();
+            assert_eq!(panel.input.iter().collect::<String>(), "C-514445");
+            assert_eq!(panel.input.len(), 8);
+        }
+        let chars: Vec<char> = "C-404445".chars().collect();
+        let (before, after) = note_panel_input_window(&chars, 3, 10);
+        assert_eq!(before, "C-4");
+        assert_eq!(after, "04445");
+        let (before, after) = note_panel_input_window(&chars, 2, 10);
+        assert_eq!(before, "C-");
+        assert_eq!(after, "404445");
+        let (before, after) = note_panel_input_window(&chars, 8, 3);
+        assert_eq!(before, "445");
+        assert_eq!(after, "");
     }
 
     #[test]
