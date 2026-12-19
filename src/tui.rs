@@ -26,6 +26,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+#[derive(Clone, Copy)]
+struct ChannelCols {
+    compact: bool,
+    prefix_w: usize,
+    sep_w: usize,
+    sep_text: &'static str,
+    cell_w: usize,
+    vis_ch: usize,
+}
+
 const CONTROL_COUNT: usize = 36;
 const FM_RATIOS: [f32; 8] = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0];
 const OPL_WAVE_NAMES: [(&str, &str); 4] = [
@@ -311,6 +321,46 @@ impl App {
         }
         self.audio.update_song(&self.song);
         self.dirty = true;
+    }
+
+    fn channel_columns(&mut self, inner_width: usize) -> ChannelCols {
+        let full_cell = 10usize;
+        let compact_cell = 10usize;
+        let full_sep = 3usize;
+        let compact_sep = 1usize;
+        let full_prefix = 4usize;
+        let compact_prefix = 3usize;
+        let full_need = full_prefix + CHANNELS * full_cell + (CHANNELS - 1) * full_sep;
+        let compact_need = compact_prefix + CHANNELS * compact_cell + (CHANNELS - 1) * compact_sep;
+        let (compact, prefix_w, sep_w, base_cell, vis_ch) = if inner_width >= full_need {
+            (false, full_prefix, full_sep, full_cell, CHANNELS)
+        } else if inner_width >= compact_need {
+            (true, compact_prefix, compact_sep, compact_cell, CHANNELS)
+        } else {
+            let max_ch = ((inner_width.saturating_sub(compact_prefix) + compact_sep)
+                / (compact_cell + compact_sep))
+                .clamp(1, CHANNELS);
+            (true, compact_prefix, compact_sep, compact_cell, max_ch)
+        };
+        let used = prefix_w + vis_ch * base_cell + vis_ch.saturating_sub(1) * sep_w;
+        let extra = inner_width.saturating_sub(used);
+        let cell_w = base_cell + if vis_ch > 0 { extra / vis_ch } else { 0 };
+        if self.cursor_ch < self.channel_scroll {
+            self.channel_scroll = self.cursor_ch;
+        } else if self.cursor_ch >= self.channel_scroll + vis_ch {
+            self.channel_scroll = self.cursor_ch + 1 - vis_ch;
+        }
+        if self.channel_scroll + vis_ch > CHANNELS {
+            self.channel_scroll = CHANNELS.saturating_sub(vis_ch);
+        }
+        ChannelCols {
+            compact,
+            prefix_w,
+            sep_w,
+            sep_text: if compact { "│" } else { " │ " },
+            cell_w,
+            vis_ch,
+        }
     }
 
     fn pattern_index(&self) -> usize {
@@ -2761,72 +2811,91 @@ impl App {
             .split(area);
         frame.render_widget(Paragraph::new(header_lines), chunks[0]);
         let body = chunks[1];
-        if body.width >= 100 {
+        if body.width >= 76 {
             let ctrl_w = ((body.width as u32 * 33 + 50) / 100).clamp(36, 64) as u16;
             let pat_w = body.width.saturating_sub(ctrl_w);
-            let cols = Layout::default()
+            let outer = Layout::default()
                 .direction(Direction::Horizontal)
                 .constraints([Constraint::Length(pat_w), Constraint::Length(ctrl_w)])
                 .split(body);
+            let left = outer[0];
+            let scope_h = 8u16.min(body.height.saturating_sub(10).max(4));
+            let pattern_h = body.height.saturating_sub(scope_h).max(4);
+            let left_rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Length(scope_h), Constraint::Length(pattern_h)])
+                .split(left);
+            let channel_cols = self.channel_columns(left.width.saturating_sub(2) as usize);
+            self.draw_main_scopes(frame, left_rows[0], channel_cols);
             if modal != 0 {
-                self.draw_modal_panel(frame, cols[0]);
+                self.draw_modal_panel(frame, left_rows[1]);
             } else {
-                self.draw_pattern(frame, cols[0]);
+                self.draw_pattern(frame, left_rows[1], channel_cols);
             }
-            let max_controls = body.height.saturating_sub(4).max(1);
-            let controls_h = (((body.height as u32 * 24 + 50) / 100) as u16)
-                .clamp(6, 14)
-                .min(max_controls);
-            let rem = body.height.saturating_sub(controls_h);
-            let history_h = (((rem as u32 * 26 + 50) / 100) as u16)
-                .clamp(5, 10)
-                .min(rem.max(1));
-            let rem2 = rem.saturating_sub(history_h);
-            let jianpu_h = (((rem2 as u32 * 34 + 50) / 100) as u16)
-                .clamp(4, 10)
-                .min(rem2.saturating_sub(4).max(1));
-            let hardware_h = rem2.saturating_sub(jianpu_h);
+
+            let jianpu_h = 10u16.min(body.height.saturating_sub(18).max(6));
+            let history_h = 10u16.min(body.height.saturating_sub(jianpu_h + 8).max(5));
+            let rem = body.height.saturating_sub(jianpu_h + history_h);
+            let desired_controls = ((rem as u32 * 48 + 50) / 100) as u16;
+            let max_controls = rem.saturating_sub(10).max(3);
+            let controls_h = desired_controls
+                .clamp(4, 14)
+                .min(max_controls)
+                .min(rem.saturating_sub(1).max(1));
+            let hardware_h = rem.saturating_sub(controls_h);
             let right = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([
-                    Constraint::Length(hardware_h),
                     Constraint::Length(jianpu_h),
+                    Constraint::Length(hardware_h),
                     Constraint::Length(controls_h),
                     Constraint::Length(history_h),
                 ])
-                .split(cols[1]);
-            self.draw_hardware(frame, right[0]);
-            self.draw_jianpu(frame, right[1]);
+                .split(outer[1]);
+            self.draw_jianpu(frame, right[0]);
+            self.draw_hardware(frame, right[1]);
             self.draw_controls(frame, right[2]);
             self.draw_history(frame, right[3]);
         } else {
-            let history_h = (((body.height as u32 * 18 + 50) / 100) as u16)
-                .clamp(5, 10)
+            let scope_h = (((body.height as u32 * 12 + 50) / 100) as u16)
+                .clamp(4, 8)
                 .min(body.height);
-            let avail = body.height.saturating_sub(history_h);
-            let pattern_h = ((avail as u32 * 42 + 50) / 100) as u16;
-            let controls_h = ((avail as u32 * 13 + 50) / 100) as u16;
-            let hardware_h = ((avail as u32 * 21 + 50) / 100) as u16;
-            let jianpu_h = avail.saturating_sub(pattern_h + controls_h + hardware_h);
+            let jianpu_h = (((body.height as u32 * 20 + 50) / 100) as u16)
+                .clamp(5, 10)
+                .min(body.height.saturating_sub(scope_h + 2).max(1));
+            let history_h = (((body.height as u32 * 20 + 50) / 100) as u16)
+                .clamp(5, 10)
+                .min(body.height.saturating_sub(scope_h + jianpu_h + 2).max(1));
+            let hardware_h = (((body.height as u32 * 20 + 50) / 100) as u16)
+                .clamp(5, 10)
+                .min(body.height.saturating_sub(scope_h + jianpu_h + history_h + 2).max(1));
+            let used = scope_h + jianpu_h + history_h + hardware_h;
+            let remaining = body.height.saturating_sub(used);
+            let pattern_h = ((remaining as u32 * 70 + 50) / 100) as u16;
+            let pattern_h = pattern_h.max(1).min(remaining.saturating_sub(2).max(1));
+            let controls_h = remaining.saturating_sub(pattern_h);
             let rows = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([
+                    Constraint::Length(scope_h),
                     Constraint::Length(pattern_h),
-                    Constraint::Length(hardware_h),
                     Constraint::Length(jianpu_h),
+                    Constraint::Length(hardware_h),
                     Constraint::Length(controls_h),
                     Constraint::Length(history_h),
                 ])
                 .split(body);
+            let channel_cols = self.channel_columns(body.width.saturating_sub(2) as usize);
+            self.draw_main_scopes(frame, rows[0], channel_cols);
             if modal != 0 {
-                self.draw_modal_panel(frame, rows[0]);
+                self.draw_modal_panel(frame, rows[1]);
             } else {
-                self.draw_pattern(frame, rows[0]);
+                self.draw_pattern(frame, rows[1], channel_cols);
             }
-            self.draw_hardware(frame, rows[1]);
             self.draw_jianpu(frame, rows[2]);
-            self.draw_controls(frame, rows[3]);
-            self.draw_history(frame, rows[4]);
+            self.draw_hardware(frame, rows[3]);
+            self.draw_controls(frame, rows[4]);
+            self.draw_history(frame, rows[5]);
         }
         frame.render_widget(Paragraph::new(footer_lines), chunks[2]);
     }
@@ -3061,70 +3130,17 @@ impl App {
 
 
 
-    fn draw_pattern(&mut self, frame: &mut Frame, area: Rect) {
+    fn draw_pattern(&mut self, frame: &mut Frame, area: Rect, cols: ChannelCols) {
         let theme = self.theme;
         let pat_idx = self.pattern_index();
         let focused = self.focus == Focus::Pattern;
-        let block = Block::default().borders(Borders::ALL).border_style(theme.border_style());
-        let inner = block.inner(area);
-        if inner.height == 0 || inner.width == 0 {
-            frame.render_widget(block, area);
-            return;
-        }
-        let width = inner.width as usize;
-        let desired_scope = if inner.height >= 34 {
-            7
-        } else if inner.height >= 24 {
-            6
-        } else if inner.height >= 16 {
-            5
-        } else if inner.height >= 9 {
-            3
-        } else {
-            0
-        };
-        let scope_h = desired_scope.min(inner.height.saturating_sub(5) as usize);
-        let visible_rows = inner.height.saturating_sub(1 + scope_h as u16) as usize;
-        // Responsive channel columns: full info -> compact info -> horizontal scroll.
-        let full_cell = 10usize;
-        let compact_cell = 10usize;
-        let full_sep = 3usize;
-        let compact_sep = 1usize;
-        let full_prefix = 4usize;
-        let compact_prefix = 3usize;
-        let full_need = full_prefix + CHANNELS * full_cell + (CHANNELS - 1) * full_sep;
-        let compact_need = compact_prefix + CHANNELS * compact_cell + (CHANNELS - 1) * compact_sep;
-        let (compact, prefix_w, sep_w, base_cell, vis_ch) = if width >= full_need {
-            (false, full_prefix, full_sep, full_cell, CHANNELS)
-        } else if width >= compact_need {
-            (true, compact_prefix, compact_sep, compact_cell, CHANNELS)
-        } else {
-            let max_ch = ((width.saturating_sub(compact_prefix) + compact_sep)
-                / (compact_cell + compact_sep))
-                .clamp(1, CHANNELS);
-            (true, compact_prefix, compact_sep, compact_cell, max_ch)
-        };
-        let used = prefix_w + vis_ch * base_cell + (vis_ch - 1) * sep_w;
-        let extra = width.saturating_sub(used);
-        let cell_w = base_cell + if vis_ch > 0 { extra / vis_ch } else { 0 };
-        let sep_text = if compact { "│" } else { " │ " };
-        let row_used = prefix_w + vis_ch * cell_w + (vis_ch - 1) * sep_w;
-
-        if self.cursor_ch < self.channel_scroll {
-            self.channel_scroll = self.cursor_ch;
-        } else if self.cursor_ch >= self.channel_scroll + vis_ch {
-            self.channel_scroll = self.cursor_ch + 1 - vis_ch;
-        }
-        if self.channel_scroll + vis_ch > CHANNELS {
-            self.channel_scroll = CHANNELS.saturating_sub(vis_ch);
-        }
         let ch_range = format!(
             "CH {}-{}/{}",
             self.channel_scroll + 1,
-            self.channel_scroll + vis_ch,
+            self.channel_scroll + cols.vis_ch,
             CHANNELS
         );
-        let title = if inner.width < 64 {
+        let title = if area.width < 68 {
             format!(
                 " {} {:02}/{:02} · {} ",
                 self.tr("PAT", "编曲"),
@@ -3144,36 +3160,50 @@ impl App {
                 if focused { self.tr("EDIT", "编辑") } else { self.tr("VIEW", "查看") }
             )
         };
-        let block = block.title(Span::styled(title, theme.title_style()));
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(Span::styled(title, theme.title_style()));
+        let inner = block.inner(area);
         frame.render_widget(block, area);
-        if visible_rows == 0 {
+        if inner.height == 0 || inner.width == 0 {
             return;
         }
-        let max_scroll = ROWS.saturating_sub(visible_rows);
+        let width = inner.width as usize;
+        let visible_rows = inner.height.saturating_sub(1) as usize;
+        let max_scroll = ROWS.saturating_sub(visible_rows.max(1));
         let playing_here = self.last_info.playing && self.last_info.order_pos == self.order_slot;
-        if playing_here && self.follow_playhead {
-            let pr = self.last_info.row.min(ROWS - 1);
-            self.cursor_row = pr;
-            self.pattern_scroll = pr.saturating_sub(visible_rows / 2).min(max_scroll);
-        } else {
-            if self.cursor_row < self.pattern_scroll {
-                self.pattern_scroll = self.cursor_row;
-            } else if self.cursor_row >= self.pattern_scroll + visible_rows {
-                self.pattern_scroll = self.cursor_row + 1 - visible_rows;
-            }
-            if self.pattern_scroll > max_scroll {
-                self.pattern_scroll = max_scroll;
+        if visible_rows > 0 {
+            if playing_here && self.follow_playhead {
+                let pr = self.last_info.row.min(ROWS - 1);
+                self.cursor_row = pr;
+                self.pattern_scroll = pr.saturating_sub(visible_rows / 2).min(max_scroll);
+            } else {
+                if self.cursor_row < self.pattern_scroll {
+                    self.pattern_scroll = self.cursor_row;
+                } else if self.cursor_row >= self.pattern_scroll + visible_rows {
+                    self.pattern_scroll = self.cursor_row + 1 - visible_rows;
+                }
+                if self.pattern_scroll > max_scroll {
+                    self.pattern_scroll = max_scroll;
+                }
             }
         }
-        let pat_idx = self.pattern_index();
         let pattern = &self.song.patterns[pat_idx];
-        let mut out_lines: Vec<Line> = Vec::with_capacity(inner.height as usize);
+        let row_used = cols.prefix_w
+            + cols.vis_ch * cols.cell_w
+            + cols.vis_ch.saturating_sub(1) * cols.sep_w;
+        let mut out_lines: Vec<Line> = Vec::with_capacity(1 + visible_rows);
         let mut hdr: Vec<Span> = Vec::new();
         hdr.push(Span::styled(
-            if compact { self.tr("RW ", "行 ") } else { self.tr(" RW ", " 行 ") },
+            if cols.compact { self.tr("RW ", "行 ") } else { self.tr(" RW ", " 行 ") },
             theme.muted_style(),
         ));
-        for (slot, ch) in (self.channel_scroll..self.channel_scroll + vis_ch).enumerate() {
+        for slot in 0..cols.vis_ch {
+            let ch = self.channel_scroll + slot;
+            if ch >= CHANNELS {
+                break;
+            }
             let modified = self.channel_modified(ch);
             let muted = self.song.channel_is_muted(ch);
             let style = if muted {
@@ -3185,9 +3215,12 @@ impl App {
             } else {
                 theme.muted_style()
             };
-            hdr.push(Span::styled(format!("{:^width$}", format!("CH{}", ch + 1), width = cell_w), style));
-            if slot + 1 < vis_ch {
-                hdr.push(Span::styled(sep_text, theme.border_style()));
+            hdr.push(Span::styled(
+                center_text(&format!("CH{}", ch + 1), cols.cell_w),
+                style,
+            ));
+            if slot + 1 < cols.vis_ch {
+                hdr.push(Span::styled(cols.sep_text, theme.border_style()));
             }
         }
         out_lines.push(Line::from(hdr));
@@ -3202,7 +3235,6 @@ impl App {
             let cursor_row = row == self.cursor_row;
             let row_current = playhead || cursor_row;
             let row_bg = if row_current { Some(theme.selected_bg) } else { None };
-            let mut spans: Vec<Span> = Vec::new();
             let marker = if playhead {
                 ">"
             } else if cursor_row {
@@ -3210,115 +3242,108 @@ impl App {
             } else {
                 " "
             };
-            let prefix = if compact {
+            let prefix = if cols.compact {
                 format!("{}{:02}", marker, row)
             } else {
                 format!("{}{:02} ", marker, row)
             };
-            let prefix_style = if playhead || cursor_row {
+            let prefix_style = if row_current {
                 theme.selected_bold_style()
             } else {
                 theme.muted_style()
             };
-            spans.push(Span::styled(prefix, prefix_style));
-            for (slot, ch) in (self.channel_scroll..self.channel_scroll + vis_ch).enumerate() {
-                let cell = pattern.rows.get(row).and_then(|r| r.get(ch)).copied().unwrap_or_default();
-                let selected = focused && row == self.cursor_row && ch == self.cursor_ch;
-                push_cell_spans(&mut spans, cell, cell_w, compact, selected, &theme, row_bg);
-                if slot + 1 < vis_ch {
+            let prefix_style = if let Some(bg) = row_bg {
+                prefix_style.bg(bg)
+            } else {
+                prefix_style
+            };
+            let mut spans: Vec<Span> = vec![Span::styled(prefix, prefix_style)];
+            for slot in 0..cols.vis_ch {
+                let ch = self.channel_scroll + slot;
+                if ch >= CHANNELS {
+                    break;
+                }
+                let cell = pattern
+                    .rows
+                    .get(row)
+                    .and_then(|r| r.get(ch))
+                    .copied()
+                    .unwrap_or_default();
+                let selected =
+                    self.focus == Focus::Pattern && row == self.cursor_row && ch == self.cursor_ch;
+                push_cell_spans(
+                    &mut spans,
+                    cell,
+                    cols.cell_w,
+                    cols.compact,
+                    selected,
+                    &theme,
+                    row_bg,
+                );
+                if slot + 1 < cols.vis_ch {
                     let sep_style = if row_current {
                         theme.border_style().bg(theme.selected_bg)
                     } else {
                         theme.border_style()
                     };
-                    spans.push(Span::styled(sep_text, sep_style));
+                    spans.push(Span::styled(cols.sep_text, sep_style));
                 }
             }
             if row_current && row_used < width {
-                let fill = width - row_used;
                 let fill_style = theme.text_style().bg(theme.selected_bg);
-                spans.push(Span::styled(" ".repeat(fill), fill_style));
+                spans.push(Span::styled(" ".repeat(width - row_used), fill_style));
             }
             out_lines.push(Line::from(spans));
         }
-        let table_h = (1 + visible_rows).min(inner.height as usize) as u16;
-        let table_area = Rect::new(inner.x, inner.y, inner.width, table_h);
-        frame.render_widget(Paragraph::new(out_lines), table_area);
-        if scope_h >= 2 {
-            let strip_y = inner.y + table_h;
-            self.draw_inline_scopes(frame, inner, strip_y, prefix_w, sep_w, cell_w, vis_ch, scope_h);
-        }
+        frame.render_widget(Paragraph::new(out_lines), inner);
     }
 
-    fn draw_inline_scopes(
-        &self,
-        frame: &mut Frame,
-        inner: Rect,
-        strip_y: u16,
-        prefix_w: usize,
-        sep_w: usize,
-        cell_w: usize,
-        vis_ch: usize,
-        scope_h: usize,
-    ) {
-        let theme = self.theme;
-        let width = inner.width as usize;
-        if scope_h < 2 || width == 0 {
+    fn draw_main_scopes(&self, frame: &mut Frame, area: Rect, cols: ChannelCols) {
+        if area.width == 0 || area.height == 0 {
             return;
         }
+        let theme = self.theme;
         let mode_label = self.scope_mode.label(self.lang);
-        let prefix = format!("─ {} · ", self.tr("SCOPE", "示波器"));
-        let suffix = " · F10 ";
         let mode_style = if self.scope_mode != ScopeMode::All {
             theme.tab_selected_style()
         } else {
-            theme.muted_style()
+            theme.title_style()
         };
-        let used_width: usize = prefix.chars().map(char_cell_width).sum::<usize>()
-            + mode_label.chars().map(char_cell_width).sum::<usize>()
-            + suffix.chars().map(char_cell_width).sum::<usize>();
-        let fill = width.saturating_sub(used_width);
-        let divider = Line::from(vec![
-            Span::styled(prefix, theme.muted_style()),
+        let title = Line::from(vec![
+            Span::styled(format!(" {} · ", self.tr("OSCILLOSCOPE", "示波器")), theme.title_style()),
             Span::styled(mode_label, mode_style),
-            Span::styled(suffix, theme.muted_style()),
-            Span::styled("─".repeat(fill), theme.border_style()),
+            Span::styled(" · F10 ", theme.title_style()),
         ]);
-        frame.render_widget(
-            Paragraph::new(divider),
-            Rect::new(inner.x, strip_y, inner.width, 1),
-        );
-        let body_y = strip_y + 1;
-        let body_h = (scope_h - 1) as u16;
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(theme.border_style())
+            .title(title);
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.height == 0 || inner.width == 0 {
+            return;
+        }
         if self.scope_mode == ScopeMode::Mix {
             let hint = if self.last_info.playing {
                 None
             } else {
                 Some(self.tr("press SPACE to play · live waveform", "按空格播放 · 实时波形"))
             };
-            draw_scope_canvas(
-                frame,
-                Rect::new(inner.x, body_y, inner.width, body_h),
-                &theme,
-                &self.scope_mix,
-                theme.accent,
-                hint,
-            );
+            draw_scope_canvas(frame, inner, &theme, &self.scope_mix, theme.accent, hint);
             return;
         }
-        let label_y = body_y;
-        let plot_y = body_y + 1;
-        let plot_h = body_h.saturating_sub(1);
-        let sep_str = if sep_w == 1 { "│" } else { " │ " };
-        for slot in 0..vis_ch {
+        let label_y = inner.y;
+        let plot_y = inner.y + 1;
+        let plot_h = inner.height.saturating_sub(1);
+        for slot in 0..cols.vis_ch {
             let ch = self.channel_scroll + slot;
             if ch >= CHANNELS {
                 break;
             }
-            let x = inner.x + prefix_w as u16 + (slot * (cell_w + sep_w)) as u16;
             let muted = self.song.channel_is_muted(ch);
             let active = self.channel_is_active(ch) && !muted;
             let show = self.scope_mode == ScopeMode::All || active;
+            let x = inner.x + cols.prefix_w as u16 + (slot * (cols.cell_w + cols.sep_w)) as u16;
             if show {
                 let mark = if muted {
                     "×"
@@ -3337,36 +3362,35 @@ impl App {
                 };
                 frame.render_widget(
                     Paragraph::new(Line::from(Span::styled(
-                        format!("{:^width$}", label, width = cell_w),
+                        center_text(&label, cols.cell_w),
                         label_style,
                     ))),
-                    Rect::new(x, label_y, cell_w as u16, 1),
+                    Rect::new(x, label_y, cols.cell_w as u16, 1),
                 );
                 if plot_h > 0 {
-                    let wave_color = theme.accent;
                     draw_scope_canvas(
                         frame,
-                        Rect::new(x, plot_y, cell_w as u16, plot_h),
+                        Rect::new(x, plot_y, cols.cell_w as u16, plot_h),
                         &theme,
                         &self.scope_channels[ch],
-                        wave_color,
+                        theme.accent,
                         None,
                     );
                 }
             }
-            if slot + 1 < vis_ch {
-                let sep_x = x + cell_w as u16;
-                let mut sep_lines = Vec::with_capacity(body_h as usize);
-                for _ in 0..body_h {
-                    sep_lines.push(Line::from(Span::styled(sep_str, theme.border_style())));
-                }
+            if slot + 1 < cols.vis_ch && cols.sep_w > 0 {
+                let sep_x = x + cols.cell_w as u16;
+                let sep_lines: Vec<Line> = (0..inner.height)
+                    .map(|_| Line::from(Span::styled("│", theme.border_style())))
+                    .collect();
                 frame.render_widget(
                     Paragraph::new(sep_lines),
-                    Rect::new(sep_x, body_y, sep_w as u16, body_h),
+                    Rect::new(sep_x, inner.y, 1, inner.height),
                 );
             }
         }
     }
+
 
     fn channel_is_active(&self, ch: usize) -> bool {
         self.active_channels[ch]
@@ -3910,7 +3934,7 @@ impl App {
             None
         };
         let center = play_row.unwrap_or(self.cursor_row.min(ROWS - 1));
-        let visible_rows = inner_h.min(ROWS);
+        let visible_rows = inner_h.min(ROWS).min(8);
         let start = center
             .saturating_sub(visible_rows / 2)
             .min(ROWS.saturating_sub(visible_rows));
@@ -4044,7 +4068,7 @@ impl App {
         if inner.height == 0 || inner.width == 0 || total == 0 {
             return;
         }
-        let visible = inner.height as usize;
+        let visible = (inner.height as usize).min(8);
         if self.history_selected >= total {
             self.history_selected = total - 1;
         }
@@ -4526,6 +4550,35 @@ fn push_cell_spans(
     for _ in 0..right {
         spans.push(Span::styled(" ", if selected { sel_style } else { plain_space }));
     }
+}
+
+fn truncate_display(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    if text_display_width(text) <= width {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    let mut used = 0usize;
+    for ch in text.chars() {
+        let cw = char_cell_width(ch);
+        if used + cw + 1 > width {
+            break;
+        }
+        out.push(ch);
+        used += cw;
+    }
+    out.push('…');
+    out
+}
+
+fn center_text(text: &str, width: usize) -> String {
+    let fitted = truncate_display(text, width);
+    let w = text_display_width(&fitted);
+    let left = width.saturating_sub(w) / 2;
+    let right = width.saturating_sub(w + left);
+    format!("{}{}{}", " ".repeat(left), fitted, " ".repeat(right))
 }
 
 fn char_cell_width(c: char) -> usize {

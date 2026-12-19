@@ -16,11 +16,12 @@ const ZH: &[(&str, &str)] = &[
 
 界面区域：
   · 顶栏：曲名、BPM、Speed、乐器编号、八度、语言、播放状态、循环与示波器模式。
+  · 左列从上到下：示波器 → 编曲（Pattern）；示波器通道列与编曲通道列严格对齐。
   · 编曲（Pattern）：8 通道 Tracker 网格；当前行/播放行以横贯通道的色带指示。
-  · 通道示波器：每个通道列正下方显示对应示波器，宽度与通道列一致。
-  · 顶部右侧从上到下：通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录。
-  · 通道硬件与编码（右栏顶部）：逐通道引擎/寄存器摘要与格子十六进制编码。
-  · 简谱（硬件面板下方）：实时显示当前 Pattern 的简谱网格（1=C · '高八度 · ,低八度 · 0休止）。
+  · 示波器（编曲上方）：与编曲通道对齐的实时波形，F10 切换混合/全部/活动通道。
+  · 右侧从上到下：简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录。
+  · 简谱 · 实时（右列顶部）：固定显示 8 行简谱网格（1=C · '高八度 · ,低八度 · 0休止）。
+  · 通道硬件与编码（简谱下方）：固定显示 8 个通道的引擎/寄存器摘要与格子十六进制编码（高度足够时每通道两行，较矮时单行，8 通道全部可见）。
   · 歌曲与乐器（简谱下方）：BPM、Speed、乐器、合成引擎、ADSR、FM/OPL2 参数。
   · 历史记录（歌曲与乐器下方）：按操作列出全部历史步骤（可无限增长），Tab 聚焦后可用 ↑↓ 选择并按 Enter 回溯到任意步骤。
   · 底栏：当前激活窗口模块的帮助提示与最近操作/导出状态消息。
@@ -114,20 +115,23 @@ const ZH: &[(&str, &str)] = &[
     ),
     (
         "界面、自动缩放与示波器",
-        r#"通道信息自动缩放：
+        r#"布局与窗口固定行数：
+  · 宽屏左列从上到下：示波器 → 编曲（Pattern）；示波器与编曲共享通道列几何，CH1…CH8 严格对齐。
+  · 宽屏右列从上到下：简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录。
+  · 简谱窗口固定显示 8 行（内容区 8 行）；历史记录窗口固定显示 8 行（内容区 8 行）。
+  · 通道硬件与编码窗口固定显示 8 个通道的信息：高度足够时每通道两行详情，较矮时自动压缩为
+    每通道一行，8 个通道全部可见；窗口尺寸变化时自适应排布。
   · Pattern 面板按宽度自动选择格式：
     宽屏：完整 “C-4 01 445”，列宽随窗口加宽；
-    中等宽度：紧凑 “C-401445”（仍保留音符/乐器/效果全部信息）；
-    窄屏：自动减少同时显示的通道数，标题精简为 “编曲 01/02 · CH 1-4/8”，
-    方向键移动光标时横向滚动，仍可访问全部 8 个通道。
-  · 通道列宽度随窗口自动加宽；每个通道下方的示波器与对应通道列严格对齐且宽度一致。
+    中等/窄屏：紧凑 “C-401445”（仍保留音符/乐器/效果全部信息）；
+    窄屏：自动减少同时显示的通道数，标题精简显示当前 CH 范围，方向键横向滚动访问全部 8 通道，
+    上方示波器同步保持列对齐。
   · 面板高度、控制项标签宽度、顶栏与标题均随窗口尺寸自动调整。
-  · 宽屏右侧栏从上到下依次为：通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录；
-    窄屏从上到下依次为：Pattern → 通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录。
+  · 窄屏（宽度不足时）从上到下依次为：示波器 → Pattern → 简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录。
   · 顶部“通道硬件与编码”面板：逐通道显示引擎/硬件、当前乐器与音符、寄存器编码摘要
     （GB/NES/SID/OPL2/PCM/PIT 等）以及当前格子的 4 字节十六进制编码
     （音符 乐器 效果码 效果参数）；宽屏两行详情，窄屏自动压缩为单行。
-  · 其下“简谱 · 实时”面板：将当前 Pattern 的 8 通道音符实时转换为简谱网格，
+  · 右列顶部“简谱 · 实时”面板固定显示 8 行，将当前 Pattern 的 8 通道音符实时转换为简谱网格，
     标题显示当前行范围与 1=C；# 为升号，' 为高八度，, 为低八度，0 为 OFF/休止，· 为空白；
     随光标/播放行滚动，编辑、撤回、切换 Pattern/Order 与播放时实时更新。
   · “歌曲与乐器”下方是“历史记录”面板：按项列出所有编辑操作（不设 100 步上限，按内存增长），
@@ -149,10 +153,10 @@ const ZH: &[(&str, &str)] = &[
   · 当前行/播放行使用横贯所有可见通道的色带；播放行左侧显示 “>”。
   · 停止后停留在当前位置，方便继续编辑。
 示波器：
-  · 普通模式：每个可见通道的示波器显示在该通道列正下方，示波器宽度与通道列宽度完全一致；
-    通道列宽度随窗口自适应加宽，窄屏时可横向滚动通道并同步查看对应示波器。
+  · 主界面示波器面板位于编曲窗口上方，通道波形列与编曲通道列严格对齐；
+    窄屏横向滚动通道时与编曲同步保持对齐。
   · 全部通道模式显示所有可见通道的示波器；活动通道模式只显示活跃通道的示波器
-    （按通道活跃状态与波形能量判断）；混合模式在 Pattern 底部显示单一混音波形。
+    （按通道活跃状态与波形能量判断）；混合模式显示单一混音波形。
   · 全屏模式（F12）：隐藏编曲/控制面板，8 个通道从上往下单独排列，
     每个示波器占满窗口宽度，尽可能放大；再按 F12/Esc 退出。
   · 各通道示波器标题随实时信号高亮/变暗：有信号时使用与 CH4 相同的选中高亮色（白字+深蓝底、●），
@@ -397,10 +401,12 @@ Launch:
 
 Screen regions:
   · Header: song, BPM, Speed, instrument, octave, language, playback, loop & scope.
-  · Pattern: 8-channel tracker grid; each channel column has its own scope below it.
-  · Right column top-to-bottom: Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History.
-  · Channel HW & Codes (top right): per-channel engine/register summary & hex cell bytes.
-  · Jianpu (below HW & Codes): live numbered-notation grid of the current Pattern (1=C · 'up octave · ,down octave · 0 rest).
+  · Left column top-to-bottom: Scope -> Pattern; scope channel columns align exactly with Pattern channels.
+  · Pattern: 8-channel tracker grid; current/playing rows are shown with a band across channels.
+  · Scope (above Pattern): aligned live waveforms; F10 cycles Mix / All / Active channels.
+  · Right column top-to-bottom: Jianpu · Live -> Channel HW & Codes -> Song & Instrument -> History.
+  · Jianpu · Live (top right): fixed 8-row numbered-notation grid (1=C · 'up octave · ,down octave · 0 rest).
+  · Channel HW & Codes (below Jianpu): fixed display of all 8 channels' engine/register summary & hex cell bytes (two lines per channel when tall, one line when short; all 8 channels visible).
   · Song & Instrument (below Jianpu): BPM, Speed, instrument, synth, ADSR, FM/OPL2 parameters.
   · History (below Song & Instrument): lists every operation step (unbounded); Tab focus, ↑↓ select, Enter rolls back to any step.
   · Footer: help hint for the active panel/module plus the latest action/export status message.
@@ -498,19 +504,22 @@ History panel (below Song & Instrument):
     ),
     (
         "Layout Scaling & Oscilloscope",
-        r#"Responsive channel columns:
-  · Pattern scales automatically with width:
-    wide: full "C-4 01 445" with columns stretching to fill space;
-    medium: compact "C-401445" keeping all note/instrument/effect info;
-    narrow: fewer channels visible, compact title "PAT 01/02 · CH 1-4/8",
-    arrows scroll horizontally so all 8 channels remain reachable.
-  · Channel columns grow with the window; each channel's scope sits under its column with identical width.
-  · Panel heights, control label widths and header adapt to the window.
-  · Wide right column top-to-bottom: Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History;
-    narrow layout: Pattern -> Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History.
+        r#"Layout & fixed window rows:
+  · Wide left column top-to-bottom: Scope -> Pattern; Scope shares Pattern's channel geometry so CH1…CH8 align vertically.
+  · Wide right column top-to-bottom: Jianpu · Live -> Channel HW & Codes -> Song & Instrument -> History.
+  · Jianpu window is fixed to 8 rows (8 content rows); History window is fixed to 8 rows (8 content rows).
+  · Channel HW & Codes window always displays all 8 channels' info: two lines per channel when tall,
+    automatically one line per channel when shorter; layout adapts to window size.
+  · Pattern format scales with width:
+    wide: full "C-4 01 445"; medium/narrow: compact "C-401445" (keeps note/inst/effect);
+    narrow shows fewer channels with a compact title; arrows scroll horizontally to all 8 channels,
+    and the scope above stays column-aligned.
+  · Panel heights, control label widths, header and titles adapt to the window.
+  · When width is too small for side-by-side columns, top-to-bottom order:
+    Scope -> Pattern -> Jianpu · Live -> Channel HW & Codes -> Song & Instrument -> History.
   · Top Channel HW & Codes panel: engine/hardware, instrument & note, register summary
     (GB/NES/SID/OPL2/PCM/PIT etc.) and 4-byte hex cell encoding per channel; two lines when tall, one when narrow.
-  · Below it, Jianpu · Live converts the current Pattern's 8-channel notes into a numbered grid;
+  · Top-right Jianpu · Live is fixed to 8 rows and converts the current Pattern's 8-channel notes into a numbered grid;
     title shows visible rows and 1=C; # sharp, ' high octave, , low octave, 0 OFF/rest, · empty; updates live.
   · Below Song & Instrument is History: lists every edit operation (no 100-step cap, grows with memory);
     Tab focuses it; ↑↓/PgUp/PgDn/Home/End select; Enter rolls back; executed records after current step stay grayed and selectable.
@@ -530,12 +539,10 @@ Playback auto-scroll:
   · Current/playing row uses a band spanning all visible channels; ">" marks playback.
   · After stopping the view stays at the last playing position for editing.
 Oscilloscope:
-  · Normal mode: each visible channel's scope is drawn directly below that channel column,
-    with the scope width exactly matching the channel cell width. Channel columns expand
-    with the window; narrow windows scroll channels horizontally with their scopes.
+  · The main scope panel sits above Pattern with channel waveforms aligned exactly to Pattern columns;
+    narrow horizontal scrolling keeps Scope and Pattern aligned.
   · All channels mode shows every visible channel scope; Active mode shows only active
-    channels (live active state + waveform energy); Mix mode shows one mixed waveform
-    across the bottom of the Pattern panel.
+    channels (live active state + waveform energy); Mix mode shows one mixed waveform.
   · Fullscreen (F12): hides other panels and stacks all 8 channels
     top-to-bottom, each using the full width for maximum detail; F12/Esc exits.
   · Scope channel titles highlight with live signal (same white-on-blue selected style and ● as CH4)
