@@ -4,6 +4,10 @@
 
 一个用 Rust 编写的 **RKT（RUST-KEYGEN-TUI）keygen / cracktro 风格终端音乐工作站**：8 通道 Tracker 编曲、18 种多芯片/FM/采样器合成引擎（C64 SID / AdLib OPL2 / Game Boy / NES / PC Speaker / Sample PCM 等）、8 通道实时示波器，支持导入 JSON / MOD / XM / IT / WAV / MP3 / VGM，导出多种模块与音频格式，并带有完整文件操作与实时文件信息显示。界面配色与 rtop（`/DATA/GIT/repos/rtop/src/ui/theme.rs`）完全一致，并支持中英文随时切换。
 
+![RKT 主界面](docs/screenshots/main_wide_zh.png)
+
+> 全部功能窗口截图与说明见 [docs/screenshots/README.md](docs/screenshots/README.md)。
+
 ## 功能总览
 
 ### 1. 合成引擎
@@ -19,6 +23,8 @@
 - **Sample / PCM 采样器**：导入 MOD/XM/IT 的采样模块乐器、WAV/MP3 音频采样，可继续以音符/效果编辑
 
 每个乐器均可调 Attack / Decay / Sustain / Release（ms）、Volume（0..15）、占空比 / 脉宽（Pulse/SID/GB/NES），以及 FM/OPL2 参数。
+
+![合成引擎与歌曲乐器参数](docs/screenshots/control_focus.png)
 
 ### 2. Tracker 编曲
 
@@ -58,6 +64,20 @@
 - 效果器：Arpeggio `0xy`、Vibrato `4xy`、SlideUp `1xx`、SlideDown `2xx`、VolumeSlide `Axy`
 - 示例曲 **Neon Keygen** 使用 GB Pulse、NES Triangle、SID Pulse、NES Noise、OPL2 Bell 等音色
 
+#### Tracker 界面截图
+
+| 主界面（宽屏） | 播放状态 | 窄屏布局 |
+| --- | --- | --- |
+| ![主界面](docs/screenshots/main_wide_zh.png) | ![播放状态](docs/screenshots/playing.png) | ![窄屏布局](docs/screenshots/main_narrow_zh.png) |
+
+| 代码面板：音符提示 | 代码面板：乐器提示 | 代码面板：效果提示 |
+| --- | --- | --- |
+| ![音符提示](docs/screenshots/note_panel_notes.png) | ![乐器提示](docs/screenshots/note_panel_instruments.png) | ![效果提示](docs/screenshots/note_panel_effects.png) |
+
+| Tab 搜索与字段表头 | 历史记录焦点 | 布局调整模式 |
+| --- | --- | --- |
+| ![Tab 搜索](docs/screenshots/tab_search.png) | ![历史记录焦点](docs/screenshots/history_focus.png) | ![布局调整模式](docs/screenshots/layout_edit.png) |
+
 ### 3. 示波器
 
 - **示波器窗口位于编曲窗口上方**：按对齐的通道列显示各通道示波器，与下方编曲通道垂直对齐
@@ -78,11 +98,15 @@
 - Braille 点阵波形，实时刷新（约 30 FPS）
 - 演奏时当前播放行以 `>` 标记，当前行/播放行色带横贯所有可见通道，并在播放时自动居中滚动
 
+![全屏示波器](docs/screenshots/fullscreen_scope.png)
+
 ### 4. 双语界面
 
 - 按 `F11` / `Ctrl+U` 在 **中文 / English** 间即时切换，偏好保存到 `~/.config/rkt/config.json`（兼容读取旧的 `~/.config/keygen-tui/config.json`）；`Ctrl+9` 循环切换主题并保存到同一配置文件
 - 启动参数：`--lang auto|zh|en`
 - 帮助浮层、面板标题、设置项、状态消息、底部快捷键提示均双语
+
+![English interface](docs/screenshots/main_english.png)
 
 ### 5. 导出格式
 
@@ -101,6 +125,8 @@
 
 **VGM 说明：** VGM 没有标准 C64 SID 命令，因此 SID 音色在 VGM 中映射到最接近的 PSG（AY8910 音调 / SN76489 噪声）；OPL2/通用 FM → YM3812，Game Boy → DMG，NES → NES APU，PC Speaker → SN76489。**WAV / MP3 / MOD / XM / IT 均使用程序内置的真实 SID / OPL2 / GB / NES / PC Speaker 合成器渲染。**
 
+![导出格式面板](docs/screenshots/export_panel.png)
+
 ### 6. rtop 风格界面
 
 - 直接采用 rtop 源码 `src/ui/theme.rs` 的调色板：
@@ -110,6 +136,14 @@
 - 顶栏、折叠提示、状态消息、教程浮层的排版风格与 rtop 一致
 - **非默认功能标签高亮**：播放、循环开、非默认示波器模式、简谱输入、切换后的语言、全屏、通道/全局引擎覆盖、通道静音等状态在顶栏、标题与控制项中以对应高亮色显示；默认/关闭状态使用普通次要颜色
 - 所有面板、对齐的示波器/编曲通道列、固定 8 行的简谱/历史窗口、8 通道硬件面板与提示文本会随终端窗口大小自动缩放重排
+
+![五套主题](docs/screenshots/themes.png)
+
+| 亮色主题 | 黑客绿 | 琥珀 | 单色 |
+| --- | --- | --- | --- |
+| ![亮色主题](docs/screenshots/theme_light.png) | ![黑客绿](docs/screenshots/theme_hacker_green.png) | ![琥珀](docs/screenshots/theme_amber.png) | ![单色](docs/screenshots/theme_mono.png) |
+
+![布局调整模式](docs/screenshots/layout_edit.png)
 
 ### 7. 文件操作、导入与文件信息
 
@@ -127,6 +161,10 @@
 | 路径 / 文本面板 | `Enter` / `Esc` / `Ctrl+U` | 确认 / 取消 / 清空；`←`/`→`/Home/End 移动光标，Backspace/Delete 删除 |
 
 > 每个功能按键以 [HELP.md](HELP.md) 与规范 `RKT-快捷键和功能.md` 为准；旧快捷键与取消功能单独列在 HELP.md。所有帮助与输入面板均内嵌在主界面中。
+
+| 导入文件路径输入 | 重命名项目 | 关闭/保存确认 |
+| --- | --- | --- |
+| ![导入文件路径输入](docs/screenshots/file_prompt.png) | ![重命名项目](docs/screenshots/rename_prompt.png) | ![关闭/保存确认](docs/screenshots/close_prompt.png) |
 
 #### 支持导入的格式
 
@@ -173,6 +211,10 @@ MOD/XM/IT 的 Pattern 最多映射到 8 个通道；模块采样与 WAV/MP3 使�
 13. 快捷键迁移与新旧差异：新旧键位对照、已取消功能与规范冲突摘要（完整清单见 HELP.md）
 
 教程内操作：`←`/`→` 或 `h`/`l` 翻页，`↑`/`↓` 或 `j`/`k` 滚动，`1`-`9` 直接跳页，`Home` 顶部，`F12`/`Esc` 关闭。
+
+| 内置教程 | 当前窗口可搜索帮助 |
+| --- | --- |
+| ![内置教程](docs/screenshots/tutorial.png) | ![当前窗口可搜索帮助](docs/screenshots/shortcut_help.png) |
 
 ## 下载、构建与安装
 
@@ -284,6 +326,7 @@ src/
 ├── tutorial.rs 内置双语详细教程（13 页：新快捷键规范 + 操作 + 编曲教学 + 迁移说明）
 └── tui.rs      rtop 风格 ratatui 界面、8 通道示波器、教程、快捷键/面板交互
 HELP.md        已取消快捷键、规范冲突与待调整项清单
+docs/screenshots/  全部功能窗口真实终端截图与截图索引 README
 ```
 
 ## 测试
