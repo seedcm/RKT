@@ -48,7 +48,7 @@ const ZH: &[(&str, &str)] = &[
   Ctrl+F12 / Ctrl+? — 当前窗口帮助面板：可搜索并执行适用快捷键
   Ctrl+1 / Ctrl+2 / Ctrl+3 — 聚焦编曲 / 歌曲与乐器 / 历史记录
   Ctrl+8 — 最大化 / 恢复当前焦点窗口
-  Ctrl+9 — 循环切换主题（保存到配置，下次启动自动读取）
+  Ctrl+9 — 循环切换主题（5 套主题含各自配套背景色；保存到配置，下次启动自动读取）
   Ctrl+0 — 布局调整模式：方向键调整焦点窗口大小（←/→ 宽度，↑/↓ 高度），Alt+方向键与周围窗口对调；Ctrl+1/2/3 切换焦点窗口；再按保存；若终端拦截 Ctrl+0（如 foot），使用 Alt+0 或 Ctrl+Shift+0 等价键
   h / ←、l / → — 左/右移动一格或通道；其他窗口可调设置时降低/提高值
   k / ↑、j / ↓ — 上/下移动一格；其他窗口选择上一项/下一项
@@ -175,6 +175,7 @@ const ZH: &[(&str, &str)] = &[
 
 主题：
   · Ctrl+9 循环切换主题：默认（按终端自动深浅色，恢复上一版配色）/ 亮色 / 黑客绿 / 琥珀 / 单色。
+  · 每套主题带有配套背景色（亮色主题为浅色背景，深色主题为各自暗色背景），避免亮色主题在深色终端下不可读；若终端设置了 NO_COLOR，颜色输出会被关闭。
   · 主题编号保存到 ~/.config/rkt/config.json，下次启动自动读取。
   · F5 / Ctrl+R 重置当前项目所有设置时，主题和自定义布局一并恢复默认。
 
@@ -368,7 +369,7 @@ First steps:
   Ctrl+F12 / Ctrl+? — current-window help: search and execute applicable shortcuts
   Ctrl+1 / Ctrl+2 / Ctrl+3 — focus Pattern / Song & Instrument / History
   Ctrl+8 — maximize / restore focused window
-  Ctrl+9 — cycle theme (saved; loaded on next start)
+  Ctrl+9 — cycle theme (5 themes each with matching background; saved; loaded on next start)
   Ctrl+0 — layout mode: arrows resize focused window (←/→ width, ↑/↓ height), Alt+arrows swap with neighbor; Ctrl+1/2/3 switch focused window; press Ctrl+0 again to save; fallback Alt+0/Ctrl+Shift+0 if terminal captures it
   h / ←, l / → — move left/right one cell or channel; adjust value down/up on other windows' settings
   k / ↑, j / ↓ — move up/down one row; select previous/next setting in other windows
@@ -492,6 +493,7 @@ Maximize & custom layout:
 
 Themes:
   · Ctrl+9 cycles: Default (auto dark/light per terminal, previous palette) / Light / Hacker Green / Amber / Mono.
+  · Each theme paints its own matching background (light palette uses a light background; dark themes use their own dark backgrounds), keeping Light readable even on dark terminals. If NO_COLOR is set, crossterm disables color output.
   · Theme id is saved in ~/.config/rkt/config.json and loaded at startup.
   · F5 / Ctrl+R resets current project settings including theme and custom layout.
 

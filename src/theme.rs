@@ -5,6 +5,7 @@ use ratatui::style::{Color, Modifier, Style};
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     pub dark: bool,
+    pub bg: Color,
     pub accent: Color,
     pub ok: Color,
     pub warn: Color,
@@ -21,6 +22,7 @@ impl Theme {
     pub fn dark() -> Self {
         Theme {
             dark: true,
+            bg: Color::Rgb(15, 20, 27),
             accent: Color::Rgb(86, 182, 255),
             ok: Color::Rgb(86, 211, 141),
             warn: Color::Rgb(240, 196, 92),
@@ -37,6 +39,7 @@ impl Theme {
     pub fn light() -> Self {
         Theme {
             dark: false,
+            bg: Color::Rgb(247, 249, 252),
             accent: Color::Rgb(26, 103, 171),
             ok: Color::Rgb(24, 121, 72),
             warn: Color::Rgb(161, 98, 7),
@@ -59,6 +62,7 @@ impl Theme {
             1 => Theme::light(),
             2 => Theme {
                 dark: true,
+                bg: Color::Rgb(4, 14, 9),
                 accent: Color::Rgb(0, 230, 118),
                 ok: Color::Rgb(105, 240, 174),
                 warn: Color::Rgb(255, 214, 0),
@@ -72,6 +76,7 @@ impl Theme {
             },
             3 => Theme {
                 dark: true,
+                bg: Color::Rgb(20, 13, 4),
                 accent: Color::Rgb(255, 179, 0),
                 ok: Color::Rgb(174, 213, 129),
                 warn: Color::Rgb(255, 213, 79),
@@ -85,6 +90,7 @@ impl Theme {
             },
             4 => Theme {
                 dark: true,
+                bg: Color::Rgb(16, 16, 16),
                 accent: Color::Rgb(224, 224, 224),
                 ok: Color::Rgb(240, 240, 240),
                 warn: Color::Rgb(200, 200, 200),
@@ -123,6 +129,10 @@ impl Theme {
             .map(|bg| bg < 8)
             .unwrap_or(true);
         if dark { Theme::dark() } else { Theme::light() }
+    }
+
+    pub fn bg_style(&self) -> Style {
+        Style::new().bg(self.bg)
     }
 
     pub fn text_style(&self) -> Style {

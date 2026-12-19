@@ -4807,6 +4807,7 @@ impl App {
 
     fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
+        frame.buffer_mut().set_style(area, self.theme.bg_style());
         let modal = self.active_modal();
         if self.scope_fullscreen && modal == 0 {
             self.draw_scopes(frame, area);
@@ -8634,13 +8635,33 @@ mod tests {
     #[test]
     fn theme_presets_and_helpers_exist() {
         assert_eq!(Theme::preset_count(), 5);
+        let mut bgs = Vec::new();
         for id in 0..Theme::preset_count() {
             assert!(!Theme::preset_name(id, true).is_empty());
             assert!(!Theme::preset_name(id, false).is_empty());
-            let _ = Theme::preset(id);
+            let t = Theme::preset(id);
+            assert_ne!(t.bg, Color::Reset);
+            assert!(t.accent != t.text || id == 4);
+            bgs.push(t.bg);
+        }
+        for i in 0..bgs.len() {
+            for j in (i + 1)..bgs.len() {
+                assert_ne!(bgs[i], bgs[j], "theme backgrounds should be distinct");
+            }
         }
         assert_eq!(center_text("CH1", 11), "    CH1    ");
         assert_eq!(text_display_width(&truncate_display("中文测试字符串", 7)), 7);
+        // Theme background is applied to the whole frame (light theme stays
+        // readable even when the terminal default background is dark).
+        let backend = ratatui::backend::TestBackend::new(80, 24);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.theme_id = 1;
+        app.theme = Theme::preset(1);
+        terminal.draw(|f| app.draw(f)).unwrap();
+        let buf = terminal.backend().buffer();
+        assert_eq!(buf[(0, 0)].bg, Theme::light().bg);
+        assert_eq!(buf[(79, 23)].bg, Theme::light().bg);
     }
 
     #[test]
