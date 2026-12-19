@@ -16,7 +16,8 @@ const ZH: &[(&str, &str)] = &[
 
 界面区域：
   · 顶栏：曲名、BPM、Speed、乐器编号、八度、语言、播放状态、循环与示波器模式。
-  · 编曲（Pattern）：8 个通道纵向堆叠为 8 条通道带（固定一屏全部显示 CH1…CH8）；每条通道带左侧为自适应高度的固定宽度通道标签（CH 名称、行速、八度、乐器、合成引擎），右侧显示该通道可见 Pattern 行与实时示波器。
+  · 编曲（Pattern）：8 通道 Tracker 网格；当前行/播放行以横贯通道的色带指示。
+  · 通道示波器：每个通道列正下方显示对应示波器，宽度与通道列一致。
   · 顶部右侧从上到下：通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录。
   · 通道硬件与编码（右栏顶部）：逐通道引擎/寄存器摘要与格子十六进制编码。
   · 简谱（硬件面板下方）：实时显示当前 Pattern 的简谱网格（1=C · '高八度 · ,低八度 · 0休止）。
@@ -113,16 +114,14 @@ const ZH: &[(&str, &str)] = &[
     ),
     (
         "界面、自动缩放与示波器",
-        r#"纵向通道布局与自动缩放：
-  · 主界面 8 个通道纵向堆叠为 8 条通道带，固定一屏同时显示 CH1…CH8，
-    不再横向滚动或隐藏通道；高度按窗口自动均分，所有通道始终可见。
-  · 每条通道带左侧是固定宽度（38 列）的通道标签侧栏，标签高度随对应通道带高度自适应：
-    显示 CH 名称与信号/静音标记、当前行速度（行速）、八度、当前通道乐器（编号+名称）、
-    当前通道合成引擎；高度不足时自动压缩为 2–3 行紧凑信息，宽屏可分行完整显示。
-  · 通道带右侧显示该通道当前可见的 Pattern 行（行号 + 音符/乐器/效果）与实时示波器，
-    中间以竖线分隔；宽屏使用完整单元格格式，窄屏自动使用紧凑格式。
-  · 通道标签保留状态颜色：修改通道黄色高亮、静音通道红色高亮、当前选中通道高亮。
-  · 面板高度、通道标签宽度/行数、控制项标签宽度、顶栏与标题均随窗口尺寸自动调整。
+        r#"通道信息自动缩放：
+  · Pattern 面板按宽度自动选择格式：
+    宽屏：完整 “C-4 01 445”，列宽随窗口加宽；
+    中等宽度：紧凑 “C-401445”（仍保留音符/乐器/效果全部信息）；
+    窄屏：自动减少同时显示的通道数，标题精简为 “编曲 01/02 · CH 1-4/8”，
+    方向键移动光标时横向滚动，仍可访问全部 8 个通道。
+  · 通道列宽度随窗口自动加宽；每个通道下方的示波器与对应通道列严格对齐且宽度一致。
+  · 面板高度、控制项标签宽度、顶栏与标题均随窗口尺寸自动调整。
   · 宽屏右侧栏从上到下依次为：通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录；
     窄屏从上到下依次为：Pattern → 通道硬件与编码 → 简谱 · 实时 → 歌曲与乐器 → 历史记录。
   · 顶部“通道硬件与编码”面板：逐通道显示引擎/硬件、当前乐器与音符、寄存器编码摘要
@@ -142,18 +141,18 @@ const ZH: &[(&str, &str)] = &[
   · 顶栏与上下文帮助底栏会按窗口宽度自动换行；底栏以 F1 帮助开头并仅显示当前激活模块/面板帮助提示。
   · 功能开启/非默认状态时对应标签高亮显示：播放、循环开、非全部示波器模式、简谱输入、
     切换后的语言、全屏等使用选中高亮色；关闭/默认状态保持普通次要颜色。
-  · 主界面通道标签（CH1…CH8）在对应通道存在未保存修改时使用黄色高亮（含音符/乐器/效果修改、通道引擎、全局引擎或通道关闭修改）；静音通道标签红色高亮；顶栏“已修改”提示同步以黄色高亮列出被修改的通道（如 `已修改 CH1,CH3 *`），保存/加载/关闭或撤回后恢复。
-  · 当前/播放行在各通道带单元格区域使用选中行背景，播放行标记 “>”、光标行标记 “·”；
-    选中的通道标签、行与单元格以高亮反色条突出显示。
+  · 主界面 Pattern 通道标题（CH1…CH8）在对应列存在未保存修改时使用黄色高亮（含音符/乐器/效果修改、通道引擎、全局引擎或通道关闭修改）；顶栏“已修改”提示同步以黄色高亮列出被修改的通道（如 `已修改 CH1,CH3 *`），保存/加载/关闭或撤回后恢复。
+  · 当前/播放行色带、通道标题、选中单元格与示波器通道指示器统一使用选中高亮色；
+    选中的通道、行与单元格以高亮反色条突出显示。
 播放自动滚动：
-  · 播放时各通道带的可视 Pattern 行窗口自动跟随当前播放行滚动，并跟随 order/pattern 切换。
-  · 当前/播放行在各通道带中以高亮背景与 “>”/“·” 标记显示。
+  · 播放时 Pattern 自动将当前播放行居中滚动，并跟随 order/pattern 切换。
+  · 当前行/播放行使用横贯所有可见通道的色带；播放行左侧显示 “>”。
   · 停止后停留在当前位置，方便继续编辑。
 示波器：
-  · 主界面每条通道带右侧内嵌该通道的实时示波器波形，与通道 Pattern 单元格并排显示；
-    8 个通道全部可见，无需横向滚动。
-  · 全部通道模式显示所有通道波形；活动通道模式只显示活跃通道波形
-    （按通道活跃状态与波形能量判断）；混合模式在各通道带示波器区域显示混音波形。
+  · 普通模式：每个可见通道的示波器显示在该通道列正下方，示波器宽度与通道列宽度完全一致；
+    通道列宽度随窗口自适应加宽，窄屏时可横向滚动通道并同步查看对应示波器。
+  · 全部通道模式显示所有可见通道的示波器；活动通道模式只显示活跃通道的示波器
+    （按通道活跃状态与波形能量判断）；混合模式在 Pattern 底部显示单一混音波形。
   · 全屏模式（F12）：隐藏编曲/控制面板，8 个通道从上往下单独排列，
     每个示波器占满窗口宽度，尽可能放大；再按 F12/Esc 退出。
   · 各通道示波器标题随实时信号高亮/变暗：有信号时使用与 CH4 相同的选中高亮色（白字+深蓝底、●），
@@ -314,7 +313,7 @@ Pattern 与 Order：
 主界面文件信息（顶栏）：
   实时显示当前文件格式（JSON / MOD / XM / IT / WAV / MP3 / VGM / NEW）、
   磁盘文件大小与路径；大小每帧从磁盘刷新，外部修改文件会立即更新；
-  编辑后未保存时显示 “已修改 *”；当前 Pattern 有修改通道时显示 “已修改 CHx…” 并黄色高亮，同时对应通道标签（CH1…CH8）黄色高亮。
+  编辑后未保存时显示 “已修改 *”；当前 Pattern 有修改通道时显示 “已修改 CHx…” 并黄色高亮，同时对应通道列标题（CH1…CH8）黄色高亮。
 
 导入格式行为：
   · JSON：完整恢复工程（包括乐器、采样与 Pattern）。
@@ -352,7 +351,7 @@ Pattern 与 Order：
   · Alt+D 切换当前光标通道关闭；也可在“歌曲与乐器”面板第 26-33 项逐通道切换。
   · 关闭后该通道在播放、实时预听、Enter/Ctrl+Enter 试听与导出中均不发声；
     切换瞬间立即静音正在发声的通道，再次启用后后续音符恢复发声。
-  · Pattern 音符数据与简谱显示保留；顶栏显示红色高亮“关闭通道 CHx”，主界面该通道标签侧栏红色高亮，
+  · Pattern 音符数据与简谱显示保留；顶栏显示红色高亮“关闭通道 CHx”，主界面该通道列标题红色高亮，
     示波器/硬件面板标注 ×；可随时 Ctrl+Z 撤回。
 一键清除：
   · Ctrl+X 一键清空当前 Pattern 的全部 64×8 单元格并立即生效（标记已修改）。
@@ -398,7 +397,7 @@ Launch:
 
 Screen regions:
   · Header: song, BPM, Speed, instrument, octave, language, playback, loop & scope.
-  · Pattern: 8 channel strips stacked vertically (all CH1…CH8 always visible); each strip has a fixed-width adaptive-height label sidebar (CH name, row speed, octave, instrument, synth engine) and its channel rows plus live scope on the right.
+  · Pattern: 8-channel tracker grid; each channel column has its own scope below it.
   · Right column top-to-bottom: Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History.
   · Channel HW & Codes (top right): per-channel engine/register summary & hex cell bytes.
   · Jianpu (below HW & Codes): live numbered-notation grid of the current Pattern (1=C · 'up octave · ,down octave · 0 rest).
@@ -499,16 +498,14 @@ History panel (below Song & Instrument):
     ),
     (
         "Layout Scaling & Oscilloscope",
-        r#"Vertical channel layout & auto-scaling:
-  · All 8 channels are stacked vertically as 8 channel strips; CH1…CH8 are always visible at once,
-    no horizontal scrolling or hidden channels; heights divide the panel automatically.
-  · Each strip has a fixed-width (38 cols) left label sidebar whose height adapts to the strip:
-    channel name + signal/mute marker, current row speed, octave, channel instrument (number + name),
-    and channel synth engine; when short it compacts to 2–3 lines, otherwise shows full lines.
-  · The right side of each strip shows that channel's visible Pattern rows (row number + note/inst/effect)
-    with a live scope waveform separated by a vertical line; full cells when wide, compact when narrow.
-  · Channel labels keep their colours: modified yellow, muted red, selected channel highlighted.
-  · Panel heights, label width/lines, control label widths, header and titles adapt to the window.
+        r#"Responsive channel columns:
+  · Pattern scales automatically with width:
+    wide: full "C-4 01 445" with columns stretching to fill space;
+    medium: compact "C-401445" keeping all note/instrument/effect info;
+    narrow: fewer channels visible, compact title "PAT 01/02 · CH 1-4/8",
+    arrows scroll horizontally so all 8 channels remain reachable.
+  · Channel columns grow with the window; each channel's scope sits under its column with identical width.
+  · Panel heights, control label widths and header adapt to the window.
   · Wide right column top-to-bottom: Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History;
     narrow layout: Pattern -> Channel HW & Codes -> Jianpu · Live -> Song & Instrument -> History.
   · Top Channel HW & Codes panel: engine/hardware, instrument & note, register summary
@@ -525,18 +522,20 @@ History panel (below Song & Instrument):
   · Top info and the contextual help footer wrap as the window resizes; the footer starts with F1 Help and only shows the active module/panel help hint.
   · Labels highlight when a feature is on/non-default: playing, loop on, non-All scope mode,
     jianpu input, changed language, fullscreen, etc.; off/default labels stay muted.
-  · Main channel labels (CH1…CH8) turn yellow when that channel has unsaved changes (cells, channel/global engine or channel mute); muted channel labels turn red; the header modified hint highlights in yellow and lists channels (e.g. `modified CH1,CH3 *`), clearing after save/load/close or undo.
-  · Current/playing rows use the selected row background in each channel cell column, with ">" playback and "·" cursor markers;
-    selected channel label, row and cell use the unified highlight.
+  · Main Pattern channel titles (CH1…CH8) turn yellow when that column has unsaved changes (cells, channel/global engine or channel mute); the header modified hint highlights in yellow and lists the channels (e.g. `modified CH1,CH3 *`), clearing after save/load/close or undo.
+  · Current/playing row band, channel headers, selected cell and scope channel indicators
+    all use the unified selection colour; the selected channel/row/cell is highlighted.
 Playback auto-scroll:
-  · During playback each channel strip's visible Pattern row window follows the playing row and order/pattern changes.
-  · Current/playing rows use highlight background plus ">"/"·" markers in each channel strip.
+  · During playback Pattern centres the playing row and follows order/pattern changes.
+  · Current/playing row uses a band spanning all visible channels; ">" marks playback.
   · After stopping the view stays at the last playing position for editing.
 Oscilloscope:
-  · Each main-interface channel strip embeds its own live waveform to the right of that channel's
-    Pattern cells; all 8 channels are visible without horizontal scrolling.
-  · All channels mode shows every channel waveform; Active mode shows only active channels
-    (live active state + waveform energy); Mix mode shows the mixed waveform in every strip's scope area.
+  · Normal mode: each visible channel's scope is drawn directly below that channel column,
+    with the scope width exactly matching the channel cell width. Channel columns expand
+    with the window; narrow windows scroll channels horizontally with their scopes.
+  · All channels mode shows every visible channel scope; Active mode shows only active
+    channels (live active state + waveform energy); Mix mode shows one mixed waveform
+    across the bottom of the Pattern panel.
   · Fullscreen (F12): hides other panels and stacks all 8 channels
     top-to-bottom, each using the full width for maximum detail; F12/Esc exits.
   · Scope channel titles highlight with live signal (same white-on-blue selected style and ● as CH4)

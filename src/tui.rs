@@ -16,7 +16,7 @@ use crossterm::event::{
     PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Modifier};
 use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::canvas::{Canvas, Line as CanvasLine};
@@ -157,6 +157,7 @@ struct App {
     last_info: PlayInfo,
     audio_status: String,
     pattern_scroll: usize,
+    channel_scroll: usize,
     control_scroll: usize,
     current_path: Option<PathBuf>,
     file_format: Option<FileFormat>,
@@ -219,6 +220,7 @@ impl App {
             last_info: PlayInfo::default(),
             audio_status: String::new(),
             pattern_scroll: 0,
+            channel_scroll: 0,
             control_scroll: 0,
             current_path: None,
             file_format: None,
@@ -1416,6 +1418,7 @@ impl App {
         self.focus = Focus::Pattern;
         self.control_row = 0;
         self.pattern_scroll = 0;
+        self.channel_scroll = 0;
         self.control_scroll = 0;
         self.follow_playhead = true;
         self.jianpu_accidental = 0;
@@ -2797,18 +2800,14 @@ impl App {
             self.draw_controls(frame, right[2]);
             self.draw_history(frame, right[3]);
         } else {
-            let history_h = (((body.height as u32 * 15 + 50) / 100) as u16)
-                .clamp(5, 8)
+            let history_h = (((body.height as u32 * 18 + 50) / 100) as u16)
+                .clamp(5, 10)
                 .min(body.height);
             let avail = body.height.saturating_sub(history_h);
-            let min_pattern = (CHANNELS as u16 * 2 + 2).min(avail.saturating_sub(4).max(1));
-            let pattern_h = ((avail as u32 * 60 + 50) / 100)
-                .max(min_pattern as u32) as u16;
-            let pattern_h = pattern_h.min(avail.saturating_sub(4).max(1));
-            let rest = avail.saturating_sub(pattern_h);
-            let controls_h = ((rest as u32 * 25 + 50) / 100) as u16;
-            let hardware_h = ((rest as u32 * 35 + 50) / 100) as u16;
-            let jianpu_h = rest.saturating_sub(controls_h + hardware_h);
+            let pattern_h = ((avail as u32 * 42 + 50) / 100) as u16;
+            let controls_h = ((avail as u32 * 13 + 50) / 100) as u16;
+            let hardware_h = ((avail as u32 * 21 + 50) / 100) as u16;
+            let jianpu_h = avail.saturating_sub(pattern_h + controls_h + hardware_h);
             let rows = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([
@@ -3066,42 +3065,90 @@ impl App {
         let theme = self.theme;
         let pat_idx = self.pattern_index();
         let focused = self.focus == Focus::Pattern;
-        let mode_label = self.scope_mode.label(self.lang);
-        let title = if area.width < 68 {
+        let block = Block::default().borders(Borders::ALL).border_style(theme.border_style());
+        let inner = block.inner(area);
+        if inner.height == 0 || inner.width == 0 {
+            frame.render_widget(block, area);
+            return;
+        }
+        let width = inner.width as usize;
+        let desired_scope = if inner.height >= 34 {
+            7
+        } else if inner.height >= 24 {
+            6
+        } else if inner.height >= 16 {
+            5
+        } else if inner.height >= 9 {
+            3
+        } else {
+            0
+        };
+        let scope_h = desired_scope.min(inner.height.saturating_sub(5) as usize);
+        let visible_rows = inner.height.saturating_sub(1 + scope_h as u16) as usize;
+        // Responsive channel columns: full info -> compact info -> horizontal scroll.
+        let full_cell = 10usize;
+        let compact_cell = 10usize;
+        let full_sep = 3usize;
+        let compact_sep = 1usize;
+        let full_prefix = 4usize;
+        let compact_prefix = 3usize;
+        let full_need = full_prefix + CHANNELS * full_cell + (CHANNELS - 1) * full_sep;
+        let compact_need = compact_prefix + CHANNELS * compact_cell + (CHANNELS - 1) * compact_sep;
+        let (compact, prefix_w, sep_w, base_cell, vis_ch) = if width >= full_need {
+            (false, full_prefix, full_sep, full_cell, CHANNELS)
+        } else if width >= compact_need {
+            (true, compact_prefix, compact_sep, compact_cell, CHANNELS)
+        } else {
+            let max_ch = ((width.saturating_sub(compact_prefix) + compact_sep)
+                / (compact_cell + compact_sep))
+                .clamp(1, CHANNELS);
+            (true, compact_prefix, compact_sep, compact_cell, max_ch)
+        };
+        let used = prefix_w + vis_ch * base_cell + (vis_ch - 1) * sep_w;
+        let extra = width.saturating_sub(used);
+        let cell_w = base_cell + if vis_ch > 0 { extra / vis_ch } else { 0 };
+        let sep_text = if compact { "│" } else { " │ " };
+        let row_used = prefix_w + vis_ch * cell_w + (vis_ch - 1) * sep_w;
+
+        if self.cursor_ch < self.channel_scroll {
+            self.channel_scroll = self.cursor_ch;
+        } else if self.cursor_ch >= self.channel_scroll + vis_ch {
+            self.channel_scroll = self.cursor_ch + 1 - vis_ch;
+        }
+        if self.channel_scroll + vis_ch > CHANNELS {
+            self.channel_scroll = CHANNELS.saturating_sub(vis_ch);
+        }
+        let ch_range = format!(
+            "CH {}-{}/{}",
+            self.channel_scroll + 1,
+            self.channel_scroll + vis_ch,
+            CHANNELS
+        );
+        let title = if inner.width < 64 {
             format!(
-                " {} {:02}/{:02} · 8CH ",
+                " {} {:02}/{:02} · {} ",
                 self.tr("PAT", "编曲"),
                 pat_idx + 1,
-                self.song.patterns.len()
+                self.song.patterns.len(),
+                ch_range
             )
         } else {
             format!(
-                " {} · Pattern {:02}/{:02} · Order {:02}/{:02} · 8CH · {} · {} ",
+                " {} · Pattern {:02}/{:02} · Order {:02}/{:02} · {} · {} ",
                 self.tr("TRACKER", "编曲"),
                 pat_idx + 1,
                 self.song.patterns.len(),
                 self.order_slot + 1,
                 self.song.order.len(),
-                mode_label,
+                ch_range,
                 if focused { self.tr("EDIT", "编辑") } else { self.tr("VIEW", "查看") }
             )
         };
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(theme.border_style())
-            .title(Span::styled(title, theme.title_style()));
-        let inner = block.inner(area);
+        let block = block.title(Span::styled(title, theme.title_style()));
         frame.render_widget(block, area);
-        if inner.height == 0 || inner.width == 0 {
+        if visible_rows == 0 {
             return;
         }
-        let total_h = inner.height as usize;
-        let base_lane = total_h / CHANNELS;
-        let extra_lanes = total_h % CHANNELS;
-        if base_lane == 0 {
-            return;
-        }
-        let visible_rows = base_lane;
         let max_scroll = ROWS.saturating_sub(visible_rows);
         let playing_here = self.last_info.playing && self.last_info.order_pos == self.order_slot;
         if playing_here && self.follow_playhead {
@@ -3118,168 +3165,44 @@ impl App {
                 self.pattern_scroll = max_scroll;
             }
         }
-
-        let mut y = inner.y;
-        for ch in 0..CHANNELS {
-            let lane_h = base_lane + if ch < extra_lanes { 1 } else { 0 };
-            if lane_h == 0 {
-                break;
-            }
-            let lane = Rect::new(inner.x, y, inner.width, lane_h as u16);
-            self.draw_channel_lane(frame, lane, ch, visible_rows, pat_idx);
-            y += lane_h as u16;
-        }
-    }
-
-    fn draw_channel_lane(
-        &self,
-        frame: &mut Frame,
-        lane: Rect,
-        ch: usize,
-        visible_rows: usize,
-        pat_idx: usize,
-    ) {
-        let theme = self.theme;
-        let zh = self.lang.is_zh();
-        let h = lane.height as usize;
-        if h == 0 || lane.width == 0 {
-            return;
-        }
-        let label_w = 38usize
-            .min(lane.width.saturating_sub(10).max(10) as usize);
-        let label_w_u16 = label_w as u16;
-        let label_text_w = label_w.saturating_sub(1);
-        let content_x = lane.x + label_w_u16;
-        let content_w = lane.width.saturating_sub(label_w_u16);
-
-        let row_now = if self.last_info.playing && self.last_info.order_pos == self.order_slot {
-            self.last_info.row.min(ROWS - 1)
-        } else {
-            self.cursor_row.min(ROWS - 1)
-        };
-        let speed = self.song.speed_at(self.order_slot, row_now);
-        let octave = self.octave;
-        let empty_inst = Instrument::new("empty", SynthType::Pulse);
-        let (_, _, inst_idx) = self.channel_display_state(pat_idx, row_now, ch);
-        let inst = inst_idx
-            .and_then(|i| self.song.instruments.get(i))
-            .unwrap_or(&empty_inst);
-        let inst_num = inst_idx.map(|i| i + 1).unwrap_or(0);
-        let inst_name = inst.name.as_str();
-        let engine_label = self
-            .song
-            .effective_engine(ch, inst.synth)
-            .label_in(zh);
-
-        let muted = self.song.channel_is_muted(ch);
-        let modified = self.channel_modified(ch);
-        let active = self.channel_is_active(ch) && !muted;
-        let selected_ch = self.focus == Focus::Pattern && ch == self.cursor_ch;
-        let icon = if muted {
-            "×"
-        } else if active {
-            "●"
-        } else {
-            "○"
-        };
-        let ch_style = if muted {
-            theme.red_highlight_style()
-        } else if modified {
-            theme.yellow_highlight_style()
-        } else if selected_ch {
-            theme.tab_selected_style()
-        } else if active {
-            theme.selected_style()
-        } else {
-            theme.muted_style()
-        };
-        let ch_title = format!(" CH{} {}", ch + 1, icon);
-        let speed_oct = format!("行速{} 八度{}", speed, octave);
-        let inst_line = format!(" 乐器 {:02} {}", inst_num, inst_name);
-        let eng_line = format!(" 引擎 {}", engine_label);
-        let mut label_lines: Vec<(String, Style)> = Vec::new();
-        match h {
-            1 => label_lines.push((
-                format!(
-                    " CH{} {} {} 乐{:02} {} 引{}",
-                    ch + 1,
-                    icon,
-                    speed_oct,
-                    inst_num,
-                    inst_name,
-                    engine_label
-                ),
-                ch_style,
-            )),
-            2 => {
-                label_lines.push((
-                    format!(" CH{} {} · {}", ch + 1, icon, speed_oct),
-                    ch_style,
-                ));
-                label_lines.push((
-                    format!(" 乐{:02} {} · 引{}", inst_num, inst_name, engine_label),
-                    theme.text_style(),
-                ));
-            }
-            3 => {
-                label_lines.push((
-                    format!(" CH{} {} · {}", ch + 1, icon, speed_oct),
-                    ch_style,
-                ));
-                label_lines.push((inst_line.clone(), theme.text_style()));
-                label_lines.push((eng_line.clone(), theme.text_style()));
-            }
-            4 => {
-                label_lines.push((ch_title.clone(), ch_style));
-                label_lines.push((format!(" {}", speed_oct), theme.text_style()));
-                label_lines.push((inst_line.clone(), theme.text_style()));
-                label_lines.push((eng_line.clone(), theme.text_style()));
-            }
-            _ => {
-                label_lines.push((ch_title.clone(), ch_style));
-                label_lines.push((format!(" 行速 {} ticks/行", speed), theme.text_style()));
-                label_lines.push((format!(" 八度 {}", octave), theme.text_style()));
-                label_lines.push((inst_line.clone(), theme.text_style()));
-                label_lines.push((eng_line.clone(), theme.text_style()));
-            }
-        }
-        while label_lines.len() < h {
-            label_lines.push((String::new(), theme.text_style()));
-        }
-        let mut rendered_label: Vec<Line> = Vec::with_capacity(h);
-        for (text, style) in label_lines.into_iter().take(h) {
-            let fitted = fit_text_padded(&text, label_text_w);
-            rendered_label.push(Line::from(vec![
-                Span::styled(fitted, style),
-                Span::styled("│", theme.border_style()),
-            ]));
-        }
-        frame.render_widget(
-            Paragraph::new(rendered_label),
-            Rect::new(lane.x, lane.y, label_w_u16, lane.height),
-        );
-        if content_w < 4 {
-            return;
-        }
-
-        let compact = content_w < 28;
-        let cell_body_w = if compact { 11usize } else { 14usize };
-        let cell_col_w = (cell_body_w + 1).min(content_w as usize);
-        let has_sep = cell_col_w > cell_body_w;
-        let scope_w = (content_w as usize).saturating_sub(cell_col_w);
-        let cell_rect = Rect::new(content_x, lane.y, cell_col_w as u16, lane.height);
+        let pat_idx = self.pattern_index();
         let pattern = &self.song.patterns[pat_idx];
-        let mut cell_lines: Vec<Line> = Vec::with_capacity(h);
-        let playing_here = self.last_info.playing && self.last_info.order_pos == self.order_slot;
-        for v in 0..visible_rows.min(h) {
+        let mut out_lines: Vec<Line> = Vec::with_capacity(inner.height as usize);
+        let mut hdr: Vec<Span> = Vec::new();
+        hdr.push(Span::styled(
+            if compact { self.tr("RW ", "行 ") } else { self.tr(" RW ", " 行 ") },
+            theme.muted_style(),
+        ));
+        for (slot, ch) in (self.channel_scroll..self.channel_scroll + vis_ch).enumerate() {
+            let modified = self.channel_modified(ch);
+            let muted = self.song.channel_is_muted(ch);
+            let style = if muted {
+                theme.red_highlight_style()
+            } else if modified {
+                theme.yellow_highlight_style()
+            } else if focused && ch == self.cursor_ch {
+                theme.tab_selected_style()
+            } else {
+                theme.muted_style()
+            };
+            hdr.push(Span::styled(format!("{:^width$}", format!("CH{}", ch + 1), width = cell_w), style));
+            if slot + 1 < vis_ch {
+                hdr.push(Span::styled(sep_text, theme.border_style()));
+            }
+        }
+        out_lines.push(Line::from(hdr));
+        for v in 0..visible_rows {
             let row = self.pattern_scroll + v;
             if row >= ROWS {
                 break;
             }
-            let playhead = playing_here && self.last_info.row.min(ROWS - 1) == row;
+            let playhead = self.last_info.playing
+                && self.last_info.order_pos == self.order_slot
+                && self.last_info.row == row;
             let cursor_row = row == self.cursor_row;
             let row_current = playhead || cursor_row;
             let row_bg = if row_current { Some(theme.selected_bg) } else { None };
+            let mut spans: Vec<Span> = Vec::new();
             let marker = if playhead {
                 ">"
             } else if cursor_row {
@@ -3292,73 +3215,158 @@ impl App {
             } else {
                 format!("{}{:02} ", marker, row)
             };
-            let prefix_style = if row_current {
+            let prefix_style = if playhead || cursor_row {
                 theme.selected_bold_style()
             } else {
                 theme.muted_style()
             };
-            let prefix_style = if let Some(bg) = row_bg {
-                prefix_style.bg(bg)
-            } else {
-                prefix_style
-            };
-            let mut spans: Vec<Span> = Vec::new();
-            let prefix_w = prefix.chars().map(char_cell_width).sum::<usize>();
             spans.push(Span::styled(prefix, prefix_style));
-            let cell = pattern
-                .rows
-                .get(row)
-                .and_then(|r| r.get(ch))
-                .copied()
-                .unwrap_or_default();
-            let selected = self.focus == Focus::Pattern && row == self.cursor_row && ch == self.cursor_ch;
-            let cell_w = if compact { 8 } else { 10 };
-            push_cell_spans(&mut spans, cell, cell_w, compact, selected, &theme, row_bg);
-            let used = prefix_w + cell_w;
-            if used < cell_body_w {
-                let pad_style = if let Some(bg) = row_bg {
-                    theme.text_style().bg(bg)
-                } else {
-                    theme.text_style()
-                };
-                spans.push(Span::styled(" ".repeat(cell_body_w - used), pad_style));
+            for (slot, ch) in (self.channel_scroll..self.channel_scroll + vis_ch).enumerate() {
+                let cell = pattern.rows.get(row).and_then(|r| r.get(ch)).copied().unwrap_or_default();
+                let selected = focused && row == self.cursor_row && ch == self.cursor_ch;
+                push_cell_spans(&mut spans, cell, cell_w, compact, selected, &theme, row_bg);
+                if slot + 1 < vis_ch {
+                    let sep_style = if row_current {
+                        theme.border_style().bg(theme.selected_bg)
+                    } else {
+                        theme.border_style()
+                    };
+                    spans.push(Span::styled(sep_text, sep_style));
+                }
             }
-            if has_sep {
-                spans.push(Span::styled("│", theme.border_style()));
+            if row_current && row_used < width {
+                let fill = width - row_used;
+                let fill_style = theme.text_style().bg(theme.selected_bg);
+                spans.push(Span::styled(" ".repeat(fill), fill_style));
             }
-            cell_lines.push(Line::from(spans));
+            out_lines.push(Line::from(spans));
         }
-        frame.render_widget(Paragraph::new(cell_lines), cell_rect);
+        let table_h = (1 + visible_rows).min(inner.height as usize) as u16;
+        let table_area = Rect::new(inner.x, inner.y, inner.width, table_h);
+        frame.render_widget(Paragraph::new(out_lines), table_area);
+        if scope_h >= 2 {
+            let strip_y = inner.y + table_h;
+            self.draw_inline_scopes(frame, inner, strip_y, prefix_w, sep_w, cell_w, vis_ch, scope_h);
+        }
+    }
 
-        if scope_w >= 4 {
-            let show_scope = match self.scope_mode {
-                ScopeMode::All => true,
-                ScopeMode::Mix => true,
-                ScopeMode::Active => active,
+    fn draw_inline_scopes(
+        &self,
+        frame: &mut Frame,
+        inner: Rect,
+        strip_y: u16,
+        prefix_w: usize,
+        sep_w: usize,
+        cell_w: usize,
+        vis_ch: usize,
+        scope_h: usize,
+    ) {
+        let theme = self.theme;
+        let width = inner.width as usize;
+        if scope_h < 2 || width == 0 {
+            return;
+        }
+        let mode_label = self.scope_mode.label(self.lang);
+        let prefix = format!("─ {} · ", self.tr("SCOPE", "示波器"));
+        let suffix = " · F10 ";
+        let mode_style = if self.scope_mode != ScopeMode::All {
+            theme.tab_selected_style()
+        } else {
+            theme.muted_style()
+        };
+        let used_width: usize = prefix.chars().map(char_cell_width).sum::<usize>()
+            + mode_label.chars().map(char_cell_width).sum::<usize>()
+            + suffix.chars().map(char_cell_width).sum::<usize>();
+        let fill = width.saturating_sub(used_width);
+        let divider = Line::from(vec![
+            Span::styled(prefix, theme.muted_style()),
+            Span::styled(mode_label, mode_style),
+            Span::styled(suffix, theme.muted_style()),
+            Span::styled("─".repeat(fill), theme.border_style()),
+        ]);
+        frame.render_widget(
+            Paragraph::new(divider),
+            Rect::new(inner.x, strip_y, inner.width, 1),
+        );
+        let body_y = strip_y + 1;
+        let body_h = (scope_h - 1) as u16;
+        if self.scope_mode == ScopeMode::Mix {
+            let hint = if self.last_info.playing {
+                None
+            } else {
+                Some(self.tr("press SPACE to play · live waveform", "按空格播放 · 实时波形"))
             };
-            if show_scope {
-                let samples: &[f32] = match self.scope_mode {
-                    ScopeMode::Mix => &self.scope_mix,
-                    _ => &self.scope_channels[ch],
+            draw_scope_canvas(
+                frame,
+                Rect::new(inner.x, body_y, inner.width, body_h),
+                &theme,
+                &self.scope_mix,
+                theme.accent,
+                hint,
+            );
+            return;
+        }
+        let label_y = body_y;
+        let plot_y = body_y + 1;
+        let plot_h = body_h.saturating_sub(1);
+        let sep_str = if sep_w == 1 { "│" } else { " │ " };
+        for slot in 0..vis_ch {
+            let ch = self.channel_scroll + slot;
+            if ch >= CHANNELS {
+                break;
+            }
+            let x = inner.x + prefix_w as u16 + (slot * (cell_w + sep_w)) as u16;
+            let muted = self.song.channel_is_muted(ch);
+            let active = self.channel_is_active(ch) && !muted;
+            let show = self.scope_mode == ScopeMode::All || active;
+            if show {
+                let mark = if muted {
+                    "×"
+                } else if active {
+                    "●"
+                } else {
+                    "○"
                 };
-                let scope_rect = Rect::new(
-                    content_x + cell_col_w as u16,
-                    lane.y,
-                    scope_w as u16,
-                    lane.height,
+                let label = format!("CH{} {}", ch + 1, mark);
+                let label_style = if muted {
+                    theme.red_highlight_style()
+                } else if active {
+                    theme.selected_style()
+                } else {
+                    theme.muted_style()
+                };
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(
+                        format!("{:^width$}", label, width = cell_w),
+                        label_style,
+                    ))),
+                    Rect::new(x, label_y, cell_w as u16, 1),
                 );
-                draw_scope_canvas(
-                    frame,
-                    scope_rect,
-                    &theme,
-                    samples,
-                    theme.accent,
-                    None,
+                if plot_h > 0 {
+                    let wave_color = theme.accent;
+                    draw_scope_canvas(
+                        frame,
+                        Rect::new(x, plot_y, cell_w as u16, plot_h),
+                        &theme,
+                        &self.scope_channels[ch],
+                        wave_color,
+                        None,
+                    );
+                }
+            }
+            if slot + 1 < vis_ch {
+                let sep_x = x + cell_w as u16;
+                let mut sep_lines = Vec::with_capacity(body_h as usize);
+                for _ in 0..body_h {
+                    sep_lines.push(Line::from(Span::styled(sep_str, theme.border_style())));
+                }
+                frame.render_widget(
+                    Paragraph::new(sep_lines),
+                    Rect::new(sep_x, body_y, sep_w as u16, body_h),
                 );
             }
         }
     }
-
 
     fn channel_is_active(&self, ch: usize) -> bool {
         self.active_channels[ch]
@@ -4520,34 +4528,6 @@ fn push_cell_spans(
     }
 }
 
-fn fit_text_padded(text: &str, width: usize) -> String {
-    if width == 0 {
-        return String::new();
-    }
-    let w = text_display_width(text);
-    if w <= width {
-        let mut out = text.to_string();
-        out.push_str(&" ".repeat(width - w));
-        return out;
-    }
-    let mut out = String::new();
-    let mut used = 0usize;
-    for ch in text.chars() {
-        let cw = char_cell_width(ch);
-        if used + cw + 1 > width {
-            break;
-        }
-        out.push(ch);
-        used += cw;
-    }
-    out.push('…');
-    used += 1;
-    if used < width {
-        out.push_str(&" ".repeat(width - used));
-    }
-    out
-}
-
 fn char_cell_width(c: char) -> usize {
     if (c as u32) >= 0x2E80 { 2 } else { 1 }
 }
@@ -5016,15 +4996,6 @@ mod tests {
         assert_eq!(app.cursor_ch, 0);
         assert_eq!(app.order_slot, 0);
         assert_eq!(app.focus, Focus::Pattern);
-    }
-
-    #[test]
-    fn fit_text_padded_handles_ascii_cjk_and_ellipsis() {
-        assert_eq!(fit_text_padded("abc", 5), "abc  ");
-        assert_eq!(fit_text_padded("中文", 4), "中文");
-        let clipped = fit_text_padded("Game Boy 方波测试", 10);
-        assert_eq!(text_display_width(&clipped), 10);
-        assert!(clipped.ends_with('…'));
     }
 
     #[test]
