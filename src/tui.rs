@@ -160,6 +160,72 @@ struct NotePanel {
     error: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteField {
+    Note,
+    Instrument,
+    Effect,
+}
+
+fn note_panel_field(input: &[char], cursor: usize) -> NoteField {
+    let cursor = cursor.min(input.len());
+    let expected = [3usize, 2usize, 3usize];
+    let has_space = input.iter().any(|c| c.is_whitespace());
+    if !has_space {
+        return if cursor < 3 {
+            NoteField::Note
+        } else if cursor < 5 {
+            NoteField::Instrument
+        } else {
+            NoteField::Effect
+        };
+    }
+    let mut tokens: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0usize;
+    while i < input.len() {
+        while i < input.len() && input[i].is_whitespace() {
+            i += 1;
+        }
+        let start = i;
+        while i < input.len() && !input[i].is_whitespace() {
+            i += 1;
+        }
+        if i > start {
+            tokens.push((start, i));
+        }
+    }
+    if tokens.is_empty() {
+        return NoteField::Note;
+    }
+    let mut field_idx = 0usize;
+    for (start, end) in tokens {
+        if cursor <= end {
+            if cursor == end
+                && end.saturating_sub(start) >= expected[field_idx.min(2)]
+                && field_idx < 2
+            {
+                field_idx += 1;
+            } else if cursor == end
+                && end.saturating_sub(start) >= expected[field_idx.min(2)]
+                && field_idx >= 2
+            {
+                field_idx = 2;
+            }
+            return match field_idx {
+                0 => NoteField::Note,
+                1 => NoteField::Instrument,
+                _ => NoteField::Effect,
+            };
+        }
+        field_idx += 1;
+    }
+    match field_idx {
+        0 => NoteField::Note,
+        1 => NoteField::Instrument,
+        _ => NoteField::Effect,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CloseStage {
     SavePrompt,
@@ -2983,6 +3049,83 @@ impl App {
         }
     }
 
+    fn supported_note_tokens(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for octave in 0..=9u8 {
+            for base in ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] {
+                let token = if base.len() == 1 {
+                    format!("{base}-{octave}")
+                } else {
+                    format!("{base}{octave}")
+                };
+                if crate::song::parse_note(&token).is_some() {
+                    out.push(token);
+                }
+            }
+        }
+        out.push("OFF".to_string());
+        out.push("...".to_string());
+        out.push("---".to_string());
+        out
+    }
+
+    fn note_support_hint(&self, field: NoteField) -> (String, String) {
+        let zh = self.lang.is_zh();
+        match field {
+            NoteField::Note => {
+                let title = if zh {
+                    "音符（全部支持的音符：八度 0-9、# 升号；OFF 休止；... 或 --- 清空）"
+                } else {
+                    "Note (all supported: octave 0-9, # sharp; OFF rest; ... or --- clear)"
+                };
+                let body = self.supported_note_tokens().join("  ");
+                (title.to_string(), body)
+            }
+            NoteField::Instrument => {
+                let n = self.song.instruments.len();
+                let title = if zh {
+                    format!("乐器（-- 或 .. 或 00 = 无乐器；01..{n:02} 当前项目乐器及名称）")
+                } else {
+                    format!("Instrument (-- or .. or 00 = none; 01..{n:02} project instruments and names)")
+                };
+                let mut items = vec!["--".to_string()];
+                for (i, inst) in self.song.instruments.iter().enumerate() {
+                    items.push(format!("{:02} {}", i + 1, inst.name));
+                }
+                (title, items.join("  "))
+            }
+            NoteField::Effect => {
+                let title = if zh {
+                    "效果（格式：类型 1 位 + 参数 2 位十六进制，xx = 00..FF；--- 无效果）"
+                } else {
+                    "Effect (1 type char + 2 hex parameter digits, xx = 00..FF; --- none)"
+                };
+                let body = if zh {
+                    vec![
+                        "--- 无效果",
+                        "0xx 琶音 Arpeggio（000..0FF，如 047）",
+                        "1xx 滑音+ SlideUp（100..1FF，如 108）",
+                        "2xx 滑音- SlideDown（200..2FF，如 208）",
+                        "4xx 颤音 Vibrato（400..4FF，如 445）",
+                        "Axx 音量滑 VolumeSlide（A00..AFF，如 A03）",
+                    ]
+                    .join("  ")
+                } else {
+                    vec![
+                        "--- None",
+                        "0xx Arpeggio (000..0FF, e.g. 047)",
+                        "1xx SlideUp (100..1FF, e.g. 108)",
+                        "2xx SlideDown (200..2FF, e.g. 208)",
+                        "4xx Vibrato (400..4FF, e.g. 445)",
+                        "Axx VolumeSlide (A00..AFF, e.g. A03)",
+                    ]
+                    .join("  ")
+                };
+                (title.to_string(), body)
+            }
+        }
+    }
+
     fn open_note_panel(&mut self) {
         let pat = self.pattern_index();
         let cell = self
@@ -3110,11 +3253,13 @@ impl App {
         let start = panel.cursor.saturating_sub(input_w);
         let end = (start + input_w).min(panel.input.len());
         let shown: String = panel.input[start..end].iter().collect();
+        let field = note_panel_field(&panel.input, panel.cursor);
+        let (field_title, hint_body) = self.note_support_hint(field);
         let mut lines: Vec<Line> = Vec::new();
         lines.push(Line::from(Span::styled(
             self.tr(
-                "Format: NOTE(3) + INST(2) + EFFECT(3), e.g. C-404445, G-403047, OFF, ...",
-                "格式：音符(3) + 乐器(2) + 效果(3)，例如 C-404445、G-403047、OFF、...",
+                "Format: NOTE(3) + INST(2) + EFFECT(3), e.g. C-404445, G-403047, OFF, ... (spaces optional)",
+                "格式：音符(3) + 乐器(2) + 效果(3)，例如 C-404445、G-403047、OFF、...（可带空格）",
             ),
             theme.text_style(),
         )));
@@ -3123,13 +3268,24 @@ impl App {
             Span::styled(shown, theme.text_style()),
             Span::styled("▌", theme.selected_bold_style()),
         ]));
+        if let Some(err) = &panel.error {
+            lines.push(Line::from(Span::styled(format!(" ! {err}"), theme.error_style())));
+        }
         lines.push(Line::from(Span::styled(
-            self.tr(
-                "Notes: C-4 D-4 E-4 F-4 G-4 A-4 B-4 / C#4 ... or OFF · empty ... / --- · instruments 01.. · effects 0xx ARP, 4xx VIB, 1xx SLD+, 2xx SLD-, Axx VOL",
-                "音符：C-4 D-4 E-4 F-4 G-4 A-4 B-4 / C#4 等或 OFF · 空白 ... / --- · 乐器 01.. · 效果 0xx 琶音、4xx 颤音、1xx 滑音+、2xx 滑音-、Axx 音量",
+            format!(
+                " {}: {}",
+                self.tr("Current position supports", "当前位置支持"),
+                field_title
             ),
-            theme.muted_style(),
+            theme.accent_style(),
         )));
+        let body_width = inner.width.saturating_sub(2).max(1) as usize;
+        for chunk in wrap_words_display(&hint_body, body_width) {
+            lines.push(Line::from(Span::styled(
+                format!("  {chunk}"),
+                theme.text_style(),
+            )));
+        }
         lines.push(Line::from(Span::styled(
             self.tr(
                 "Enter: write to current cell · Esc: close · Backspace/Delete/←/→/Home/End edit",
@@ -3137,10 +3293,10 @@ impl App {
             ),
             theme.muted_style(),
         )));
-        if let Some(err) = &panel.error {
-            lines.push(Line::from(Span::styled(format!(" ! {err}"), theme.error_style())));
-        }
-        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+        frame.render_widget(
+            Paragraph::new(lines).wrap(Wrap { trim: false }),
+            inner,
+        );
     }
 
 
@@ -6753,6 +6909,71 @@ mod tests {
 
     fn fkey(n: u8) -> KeyEvent {
         KeyEvent::new(KeyCode::F(n), KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn note_panel_cursor_field_detection_compact_and_spaced() {
+        let chars = |s: &str| s.chars().collect::<Vec<char>>();
+        let compact = chars("C-404445");
+        assert_eq!(note_panel_field(&compact, 0), NoteField::Note);
+        assert_eq!(note_panel_field(&compact, 2), NoteField::Note);
+        assert_eq!(note_panel_field(&compact, 3), NoteField::Instrument);
+        assert_eq!(note_panel_field(&compact, 4), NoteField::Instrument);
+        assert_eq!(note_panel_field(&compact, 5), NoteField::Effect);
+        assert_eq!(note_panel_field(&compact, 8), NoteField::Effect);
+        let spaced = chars("C-4 04 445");
+        assert_eq!(note_panel_field(&spaced, 2), NoteField::Note);
+        assert_eq!(note_panel_field(&spaced, 3), NoteField::Instrument);
+        assert_eq!(note_panel_field(&spaced, 4), NoteField::Instrument);
+        assert_eq!(note_panel_field(&spaced, 5), NoteField::Instrument);
+        assert_eq!(note_panel_field(&spaced, 6), NoteField::Effect);
+        assert_eq!(note_panel_field(&spaced, 10), NoteField::Effect);
+        assert_eq!(note_panel_field(&[], 0), NoteField::Note);
+    }
+
+    #[test]
+    fn note_panel_support_hints_contain_all_values_for_current_field() {
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        let (note_title, note_body) = app.note_support_hint(NoteField::Note);
+        assert!(note_title.contains("音符"));
+        for token in ["C-4", "C#4", "B-8", "OFF", "...", "---"] {
+            assert!(note_body.contains(token), "missing note token {token}");
+        }
+        let (inst_title, inst_body) = app.note_support_hint(NoteField::Instrument);
+        assert!(inst_title.contains("乐器"));
+        assert!(inst_body.contains("--"));
+        for (i, inst) in app.song.instruments.iter().enumerate() {
+            assert!(
+                inst_body.contains(&format!("{:02} {}", i + 1, inst.name)),
+                "missing instrument {}",
+                inst.name
+            );
+        }
+        let (eff_title, eff_body) = app.note_support_hint(NoteField::Effect);
+        assert!(eff_title.contains("效果"));
+        for token in ["---", "0xx", "1xx", "2xx", "4xx", "Axx"] {
+            assert!(eff_body.contains(token), "missing effect hint {token}");
+        }
+        // Realtime switching: clear -> Note, type complete note -> Instrument,
+        // type complete instrument -> Effect.
+        app.open_note_panel();
+        app.handle_note_panel_key(ctrl('u'));
+        let panel = app.note_panel.as_ref().unwrap();
+        assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Note);
+        for ch in "C-4".chars() {
+            app.handle_note_panel_key(key(KeyCode::Char(ch)));
+        }
+        let panel = app.note_panel.as_ref().unwrap();
+        assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Instrument);
+        for ch in "04".chars() {
+            app.handle_note_panel_key(key(KeyCode::Char(ch)));
+        }
+        let panel = app.note_panel.as_ref().unwrap();
+        assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Effect);
+        // Moving cursor back to note position switches hint back to notes.
+        app.note_panel.as_mut().unwrap().cursor = 2;
+        let panel = app.note_panel.as_ref().unwrap();
+        assert_eq!(note_panel_field(&panel.input, panel.cursor), NoteField::Note);
     }
 
     #[test]

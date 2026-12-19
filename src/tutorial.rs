@@ -63,7 +63,7 @@ const ZH: &[(&str, &str)] = &[
   0 — 写入 OFF（休止/断音）
   8 — 记录循环段落起点；移动光标后按 9 记录终点；Esc 取消记录
   9 — 记录循环段落终点
-  Enter — 打开音符 / 效果代码面板（例如 C-404445、G-403047、OFF）
+  Enter — 打开音符 / 效果代码面板（例如 C-404445、G-403047、OFF）；提示区按光标所在位置实时显示当前字段支持的全部内容（音符 → 全部音符；输入完整音符后 → 全部乐器；输入完整乐器后 → 全部效果）
   \\ — 按键发声 开 / 关（默认开启）
   Tab — 打开音符搜索面板（不区分大小写关键字搜索所有通道；搜索结果单行显示，上方显示字段名称行：通道/行/代码/简谱/引擎/硬件编码，内容按顺序从左到右对齐；行号与编曲网格一致从 00 开始；窗口显示不完整时 ←→ 方向键横向滚动；↑↓ 选择结果，仅一个结果时默认选中；Enter 跳转到对应通道和格子；面板内 Tab 仅试听当前选中结果一次）
   · 搜索面板内当前格与搜索结果各占一行，结果行不重复字段名称；搜索结果上方显示字段名称行（通道、行、代码、简谱、引擎、硬件编码），内容按该顺序从左到右并与字段名称对齐；行号与编曲网格一致（从 00 开始，如显示 31 即对应网格第 31 行）；窗口显示不完整时用 ←→ 方向键横向滚动查看左右内容；↑↓ 方向键选择结果（仅一个结果时默认选中），Enter 跳转到对应通道和格子。
@@ -109,6 +109,7 @@ const ZH: &[(&str, &str)] = &[
 效果：0xx Arpeggio、4xx Vibrato、1xx SlideUp、2xx SlideDown、Axx VolumeSlide。
 
 面板操作：
+  · 实时提示：光标位于音符字段时列出全部支持的音符（含 OFF / ... / ---）；音符输入完成（CSR 到乐器字段）后列出全部乐器编号与名称；乐器输入完成后列出全部效果类型与参数范围；光标移回前面字段时提示随之切换。
   Enter 写入当前格并关闭；Esc 关闭放弃；Backspace/Delete/←/→/Home/End 编辑；
   Ctrl+U 清空输入。输入错误时面板底部显示错误信息，不关闭面板。"#,
     ),
@@ -379,7 +380,7 @@ Cancelled legacy shortcuts are listed separately in HELP.md."#,
   0 — write OFF (rest / note off)
   8 — record loop range start; move cursor and press 9 for end; Esc cancels recording
   9 — record loop range end
-  Enter — open note / effect code panel (e.g. C-404445, G-403047, OFF)
+  Enter — open note / effect code panel (e.g. C-404445, G-403047, OFF); hint area updates with cursor field (all supported notes -> all instruments after note -> all effects after instrument)
   \\ — toggle key audition (default on)
   Tab — open case-insensitive note keyword search panel (single-line results with a field-name header row above: channel/row/code/jianpu/engine/HW code; values align left-to-right under headers; row numbers match Pattern grid zero-based from 00; ←→ scrolls horizontally when content overflows; ↑↓ selects results, single result auto-selected; Enter jumps to that channel and cell; Tab auditions the selected result once)
   · Current cell and each search result occupy a single line (field labels not repeated per row); a field-name header row above results lists channel, row, code, jianpu, engine, HW code, with values aligned left-to-right under them; row numbers match Pattern grid zero-based from 00 (e.g. 31 is grid row 31); use ←→ arrows to scroll horizontally when content overflows; ↑↓ selects results (single result auto-selected), Enter jumps to that channel and cell.
@@ -425,6 +426,7 @@ Instrument: 01.. (matches Song & Instrument panel numbering).
 Effects: 0xx Arpeggio, 4xx Vibrato, 1xx SlideUp, 2xx SlideDown, Axx VolumeSlide.
 
 Panel keys:
+  · Live hints: cursor in note field lists all supported notes (incl. OFF / ... / ---); after completing the note (cursor enters instrument) it lists all instruments; after completing the instrument it lists all effects; moving cursor back switches hints accordingly.
   Enter writes cell and closes; Esc closes without writing;
   Backspace/Delete/←/→/Home/End edit; Ctrl+U clears input.
   Invalid codes show an error line and keep the panel open."#,
