@@ -72,10 +72,11 @@ RKT 是一个在终端中运行的 **8 通道 Tracker 音乐编辑器 / 芯片�
 | MOD | 支持 | 支持 | 导入读取 4/6/8CHN 等（最多映射 8 通道）、31 个样本；导出固定 8CHN、最多 31 个 8-bit 单采样乐器；不保留原合成器参数/包络/循环。 |
 | XM | 支持 | 支持 | 导入读取 Pattern/Order/采样（8/16-bit delta）；导出 8 通道、最多 128 个 8-bit 单采样乐器；不保留乐器包络/循环点。 |
 | IT | 支持 | 支持 | 导入支持 sample mode Pattern/Order/采样；导出为 IT 2.14 sample mode、8 通道、8-bit 样本；不保留乐器包络/循环点。 |
-| VGM | 有限支持 | 支持 | 导出 VGM 1.71 芯片寄存器流并嵌入 RKT 工程数据块：C64 SID 映射到 AY8910/SN76489，OPL2/FM → YM3812，GB → DMG，NES → NES APU，PC Speaker → SN76489。导入仅识别含 RKT 嵌入工程数据的 VGM；外部 VGM 不解析。 |
+| VGM | 支持 | 支持 | 导出 VGM 1.71 芯片寄存器流并嵌入 RKT 工程数据块：C64 SID 映射到 AY8910/SN76489，OPL2/FM → YM3812，GB → DMG，NES → NES APU，PC Speaker → SN76489。导入优先读取 RKT 嵌入工程（精确恢复）；没有嵌入数据的外部 VGM 由 Rust 适配器解析 SN76489/AY8910/YM3812/Game Boy DMG/NES APU 寄存器流并转换为可编辑 Pattern（固定 120 BPM、4 ticks/row，最多 8 个硬件声部；属于近似转换，见下方限制）。 |
 | MP3 | 支持（需 ffmpeg） | 支持（需 ffmpeg 或 lame） | 导入调用 `ffmpeg` 解码为 WAV 后转为单 Sample/PCM 工程；导出先渲染临时 WAV，再调用 `ffmpeg -codec:a libmp3lame -b:a 192k`，失败时尝试 `lame --preset standard`。 |
 
 - 模块导入只映射 8 个通道和 5 种效果，不支持的模块效果、包络、采样循环等会被忽略；模块/采样统一以 Sample/PCM 乐器播放。
+- 格式适配器除 MP3 编解码调用 ffmpeg/lame 外，均由 Rust 内置实现；外部 VGM 适配器位于 `src/vgm_import.rs`。
 - 界面导出面板（`F7`）固定输出到当前工作目录的 `export/<曲名slug>.<ext>`，不弹出路径选择；命令行 `--export-* <路径>` 可指定任意路径。
 - 所有导入导出中，外部进程仅用于音频播放（paplay/pw-play/aplay）与 MP3 编解码（ffmpeg/lame）；其余格式为内置实现。
 
@@ -97,7 +98,7 @@ RKT 是一个在终端中运行的 **8 通道 Tracker 音乐编辑器 / 芯片�
 - **无内置音频设备访问**：实时播放完全依赖系统 `paplay` / `pw-play` / `aplay` 之一；没有它们或启动失败时只能静默运行。MP3 导入必须有 `ffmpeg`；MP3 导出必须有 `ffmpeg` 或 `lame`。
 - **无采样管理/编辑**：界面不能新建或删除乐器、不能录制或绘制采样波形；PCM 采样来自导入文件或工程 JSON；采样不保存循环点/包络。
 - **模块导入/导出为有损映射**：最多 8 通道；只支持 5 种效果；导入/导出不保留模块乐器的包络、循环点、automation 等；导出把内部合成器乐器烘焙为单采样 8-bit PCM。
-- **VGM 仅支持 RKT 自己导出的文件重新导入编辑**；不能导入外部 VGM 播放或转换为可编辑 Pattern。
+- **外部 VGM 导入是近似转换**：仅支持 SN76489、AY8910、YM3812（OPL2）、Game Boy DMG、NES APU 五种芯片；需要至少存在可映射为音符的事件。转换固定使用 120 BPM / 4 ticks/row 的时间网格，最多映射 8 个硬件声部到 8 个通道（更多声部忽略）；不还原完整包络、弯音/滑音效果、采样/PCM/DAC、混响/立体声控制或未支持芯片（YM2612/YM2151 等）。RKT 导出的 VGM 含嵌入工程数据，可精确恢复。 |
 - **无多文档标签页/磁盘最近项目列表**；项目历史只限内存 32 个快照；撤销历史、应用剪贴板、循环段落起止、搜索选中状态不写入工程文件（打开/关闭项目时撤销历史与循环段落清空）。
 - **界面不支持新建/删除或重命名乐器、编辑采样波形、混音台/效果器链、自动化和键盘钢琴输入**；输入固定为 1-7 简谱或代码面板。
 - **仅预编译 Linux x86_64**（glibc）；其他平台需从源码构建并使用相应系统音频/编码工具。
@@ -116,7 +117,8 @@ src/main.rs      CLI 参数解析、加载/无界面导出/TUI 启动
 src/song.rs      Song/Pattern/Instrument/Section/Effect、18 种引擎枚举、默认乐器与示例曲
 src/synth.rs     合成器 Channel、Renderer、效果处理、PCM 采样播放
 src/audio.rs     音频线程、外部播放器管道、预听与示波器环形缓冲
-src/import.rs    JSON/MOD/XM/IT/WAV/MP3/VGM 导入
+src/import.rs    JSON/MOD/XM/IT/WAV/MP3/VGM 导入调度与解析
+src/vgm_import.rs 外部 VGM 寄存器流 → 可编辑 Song（SN/AY/OPL2/GB/NES）
 src/export.rs    JSON/WAV/MOD/XM/IT/MP3 导出与乐器采样烘焙
 src/vgm.rs       VGM 1.71 寄存器流导出与工程数据嵌入
 src/theme.rs     5 套主题及背景配色

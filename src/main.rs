@@ -9,6 +9,7 @@ mod theme;
 mod tui;
 mod tutorial;
 mod vgm;
+mod vgm_import;
 
 use crate::export::{save_project, write_it, write_mod, write_mp3, write_wav, write_xm};
 use crate::i18n::Lang;

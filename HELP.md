@@ -97,7 +97,9 @@
 - 实时播放通过向系统播放器 `paplay` / `pw-play` / `aplay` 的标准输入写入 raw s16le 44.1 kHz 立体声 PCM；均不可用或写入失败时降级为静默时钟运行（渲染和示波器缓冲仍更新）。没有内置音频设备 API。
 - MP3 导入需要 `ffmpeg`；MP3 导出先写临时 WAV，再调用 `ffmpeg`（libmp3lame 192k）或 `lame --preset standard`。
 - 模块导入（MOD/XM/IT）仅映射最多 8 个通道和 5 种效果（0xx/1xx/2xx/4xx/Axx），忽略其它效果、包络/循环点等；采样统一转为 Sample/PCM 乐器。
-- MOD/XM/IT 导出把每个乐器烘焙成一个 8-bit 采样（不保留合成器参数/包络/循环），分别限制为最多 31 / 128 / 根据文件格式的采样数；VGM 导出内嵌一份可编辑工程 JSON，只有包含该嵌入数据的 VGM 可重新导入。
+- VGM 导入：若包含 RKT 工程数据块（0x67/type 0x3f/`RKT1`）则直接恢复工程；否则解析外部 VGM 寄存器流，支持 SN76489（0x50）、AY8910（0xA0）、YM3812/OPL2（0x5A）、Game Boy DMG（0xB3）、NES APU（0xB4）指令，转换为带乐器、音符和 Off 事件的 8 通道 Pattern。转换采用 BPM=120、Speed=4（每行 3675 samples），按首次出现的声部顺序分配最多 8 个通道；不解析其他芯片指令，不还原包络/滑音/PCM 等，可能产生近似音符；没有可映射音符时报错。
+- MOD/XM/IT 导出把每个乐器烘焙成一个 8-bit 采样（不保留合成器参数/包络/循环），分别限制为最多 31 / 128 / 根据文件格式的采样数；VGM 导出内嵌一份可编辑工程 JSON，也可由外部 VGM 导入器近似转换后编辑。
+- MOD/XM/IT/JSON/VGM/WAV 的解析与写出均为 Rust 内置实现；WAV/MP3 音频与模块导入后会转换为可编辑 Song；MP3 编解码调用外部 ffmpeg/lame。
 - WAV 导入支持 PCM 8/16/24/32-bit 和 float32，多声道混合为单声道；MP3 导入输出单声道 PCM。采样器无循环播放，样本播放完停止。
 
 ### 界面、布局与主题

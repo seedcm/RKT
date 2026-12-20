@@ -20,7 +20,7 @@ const ZH: &[(&str, &str)] = &[
 数据与输出：
   8 通道 × 64 行 Pattern；多个 Pattern 与 order；BPM、Speed、章节速度/行数覆盖
   18 种软件合成引擎与 Sample/PCM 乐器；内部 44.1 kHz 立体声 PCM
-  可导入 JSON/MOD/XM/IT/WAV/MP3/RKT 导出的 VGM；可导出 JSON/WAV/MOD/XM/IT/VGM/MP3
+  可导入 JSON/MOD/XM/IT/WAV/MP3/VGM（RKT 嵌入工程精确恢复，外部 VGM 芯片寄存器流近似转换）；可导出 JSON/WAV/MOD/XM/IT/VGM/MP3
 当前限制：
   仅键盘操作，无鼠标；无 MIDI、录音、插件、SoundFont；界面不能新建/删除乐器或编辑采样波形
   实时音频依赖外部 paplay/pw-play/aplay；MP3 导入需要 ffmpeg，导出需要 ffmpeg 或 lame"#,
@@ -211,7 +211,8 @@ XM：导入 Pattern/Order/采样（8/16-bit delta）；导出 8 通道、最多 
 IT：导入 sample mode；导出 IT 2.14 sample mode、8 通道、8-bit 样本。
 VGM：导出 VGM 1.71 寄存器流并嵌入可编辑工程 JSON（C64 SID 映射到 AY8910/SN76489，
   OPL2/FM -> YM3812，Game Boy -> DMG，NES -> NES APU，PC Speaker -> SN76489）；
-  导入仅支持包含 RKT 嵌入工程数据的 VGM，外部 VGM 不解析。
+  导入优先读取嵌入工程数据；外部 VGM 由 vgm_import.rs 解析 SN76489/AY8910/YM3812/GB DMG/NES APU
+  寄存器流，转换为 BPM=120/Speed=4 的可编辑 Pattern（最多 8 声部，近似转换，不还原完整包络/效果/PCM）。
 MP3：导入需要 ffmpeg（解码为 WAV 后生成单 Sample/PCM 工程）；
   导出先写临时 WAV，再调用 ffmpeg libmp3lame 192k，失败时尝试 lame。
 限制：模块导入只映射 8 通道和 5 种效果，忽略其它效果/包络/采样循环；
@@ -272,7 +273,7 @@ Layout:
 Data and output:
   8 channels x 64-row Patterns; multiple Patterns and order list; BPM, Speed, section/row speed overrides
   18 software synth engines and Sample/PCM instruments; internal 44.1 kHz stereo PCM
-  Import JSON/MOD/XM/IT/WAV/MP3/RKT VGM; export JSON/WAV/MOD/XM/IT/VGM/MP3
+  Import JSON/MOD/XM/IT/WAV/MP3/VGM (embedded RKT project restored exactly; external VGM chip registers approximated); export JSON/WAV/MOD/XM/IT/VGM/MP3
 Current limits:
   Keyboard-only TUI (no mouse); no MIDI, recording, plugins or SoundFonts; no instrument create/delete or waveform editor
   Real-time audio needs external paplay/pw-play/aplay; MP3 import needs ffmpeg; export needs ffmpeg or lame"#,
@@ -464,7 +465,8 @@ XM: import patterns/orders/samples (8/16-bit delta); export 8 channels, up to 12
 IT: import sample mode; export IT 2.14 sample mode, 8 channels, 8-bit samples.
 VGM: export VGM 1.71 register stream with embedded editable project JSON (C64 SID maps to AY8910/SN76489;
   OPL2/FM -> YM3812, Game Boy -> DMG, NES -> NES APU, PC Speaker -> SN76489);
-  import only recognizes VGM containing RKT embedded project data; external VGM is not parsed.
+  import prefers embedded RKT project data; external VGM is parsed by vgm_import.rs for SN76489/AY8910/
+  YM3812/GB DMG/NES APU into editable BPM=120/Speed=4 patterns (max 8 voices, approximate; no full envelopes/effects/PCM).
 MP3: import needs ffmpeg (decodes to WAV then creates single Sample/PCM project);
   export writes temp WAV then invokes ffmpeg libmp3lame 192k, falling back to lame.
 Limits: module import maps only 8 channels and 5 effects, ignoring other effects/envelopes/sample loops;

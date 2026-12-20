@@ -1,5 +1,5 @@
 //! Importers for RKT-supported formats: JSON, MOD (4/6/8CHN), XM, IT,
-//! WAV, MP3 and VGM with embedded RKT project data.
+//! WAV, MP3 and VGM (embedded RKT project or external chip register stream).
 
 use crate::export::load_project;
 use crate::song::{
@@ -93,7 +93,7 @@ pub fn import_file(path: &Path) -> Result<Imported, String> {
             let song = song_from_sample(&stem, pcm, rate);
             (song, format!("{} Hz, {:.2}s sample", rate, secs))
         }
-        FileFormat::Vgm => import_vgm(&data)?,
+        FileFormat::Vgm => import_vgm(&data, &stem)?,
     };
     song.clamp();
     Ok(Imported {
@@ -898,7 +898,7 @@ fn song_from_sample(title: &str, samples: Vec<f32>, sample_rate: u32) -> Song {
 
 // ---------------------------------------------------------------- VGM ----
 
-fn import_vgm(data: &[u8]) -> Result<(Song, String), String> {
+fn import_vgm(data: &[u8], stem: &str) -> Result<(Song, String), String> {
     if data.len() < 0x40 || &data[0..4] != b"Vgm " {
         return Err("VGM: invalid header".into());
     }
@@ -923,7 +923,7 @@ fn import_vgm(data: &[u8]) -> Result<(Song, String), String> {
             break;
         }
     }
-    Err("VGM: no embedded RKT project data (VGM 文件不包含可编辑的 RKT 工程数据；请导入由 RKT 导出的 VGM)".into())
+    crate::vgm_import::import_external_vgm(data, stem)
 }
 
 // ------------------------------------------------------------- tests ----
@@ -970,6 +970,97 @@ mod tests {
             if ext != "vgm" {
                 assert!(imp.song.instruments.iter().any(|i| !i.sample.is_empty()), "{ext} had no sample data");
             }
+        }
+    }
+
+    fn strip_embedded_vgm_project(data: &[u8]) -> Vec<u8> {
+        let data_off = r_u32(data, 0x34).unwrap_or(0) as usize;
+        let start = if data_off == 0 { 0x40 } else { 0x34 + data_off };
+        assert_eq!(data[start], 0x67, "expected data block at stream start");
+        assert_eq!(data[start + 1], 0x66);
+        let size = r_u32(data, start + 3).unwrap() as usize;
+        let stream_start = start + 7 + size;
+        let mut out = data[..start].to_vec();
+        out.extend_from_slice(&data[stream_start..]);
+        out
+    }
+
+    #[test]
+    fn imports_external_vgm_register_stream_into_editable_song() {
+        let song = Song::demo();
+        let raw_path = tmp("external-full.vgm");
+        let ext_path = tmp("external.vgm");
+        write_vgm(&raw_path, &song).unwrap();
+        let raw = std::fs::read(&raw_path).unwrap();
+        std::fs::remove_file(&raw_path).ok();
+        let external = strip_embedded_vgm_project(&raw);
+        std::fs::write(&ext_path, external).unwrap();
+        let imp = import_file(&ext_path).unwrap();
+        std::fs::remove_file(&ext_path).ok();
+        assert_eq!(imp.format, FileFormat::Vgm);
+        assert!(imp.summary.contains("external VGM conversion"), "{}", imp.summary);
+        assert!(!imp.song.patterns.is_empty());
+        assert!(!imp.song.instruments.is_empty());
+        let notes = imp.song.patterns.iter().flat_map(|p| p.rows.iter()).flatten()
+            .filter(|c| matches!(c.note, CellNote::Note(_))).count();
+        assert!(notes > 0, "external VGM should produce editable notes");
+        assert!(imp.song.bpm == 120 && imp.song.speed == 4);
+    }
+
+    #[test]
+    fn imported_mod_xm_it_json_vgm_are_editable_and_exportable() {
+        use crate::export::save_project;
+        let demo = Song::demo();
+        let cases = [
+            ("mod", 0usize),
+            ("xm", 1),
+            ("it", 2),
+            ("vgm", 3),
+            ("json", 4),
+        ];
+        for (ext, writer) in cases {
+            let src = tmp(&format!("edit-src.{ext}"));
+            match writer {
+                0 => write_mod(&src, &demo).unwrap(),
+                1 => write_xm(&src, &demo).unwrap(),
+                2 => write_it(&src, &demo).unwrap(),
+                3 => write_vgm(&src, &demo).unwrap(),
+                _ => save_project(&src, &demo).unwrap(),
+            }
+            let mut imp = import_file(&src).unwrap();
+            assert_eq!(imp.format.label(), ext.to_ascii_uppercase());
+            // Edit notes/effects/parameters after importing, then save JSON.
+            let cell = &mut imp.song.patterns[0].rows[0][0];
+            cell.note = CellNote::Note(72);
+            cell.inst = Some(0);
+            cell.effect = Effect::Arpeggio(0x37);
+            imp.song.bpm = 140;
+            imp.song.title = format!("Edited {ext}");
+            let edited_json = tmp(&format!("edit-out-{ext}.json"));
+            save_project(&edited_json, &imp.song).unwrap();
+            let reloaded = import_file(&edited_json).unwrap().song;
+            std::fs::remove_file(&edited_json).ok();
+            let c = &reloaded.patterns[0].rows[0][0];
+            assert!(matches!(c.note, CellNote::Note(72)), "{ext} edit note lost");
+            assert_eq!(c.effect, Effect::Arpeggio(0x37), "{ext} edit effect lost");
+            assert_eq!(reloaded.bpm, 140, "{ext} edit bpm lost");
+            assert_eq!(reloaded.title, format!("Edited {ext}"));
+            // Export back to the same format and re-import to verify adapter works.
+            let out = tmp(&format!("edit-out-{ext}.{ext}"));
+            match writer {
+                0 => write_mod(&out, &reloaded).unwrap(),
+                1 => write_xm(&out, &reloaded).unwrap(),
+                2 => write_it(&out, &reloaded).unwrap(),
+                3 => write_vgm(&out, &reloaded).unwrap(),
+                _ => save_project(&out, &reloaded).unwrap(),
+            }
+            let again = import_file(&out).unwrap();
+            std::fs::remove_file(&out).ok();
+            std::fs::remove_file(&src).ok();
+            assert!(!again.song.patterns.is_empty(), "{ext} re-import empty");
+            assert!(!again.song.instruments.is_empty(), "{ext} re-import no instruments");
+            assert!(again.song.patterns[0].rows.iter().flatten()
+                .any(|c| matches!(c.note, CellNote::Note(_))), "{ext} re-import no notes");
         }
     }
 
