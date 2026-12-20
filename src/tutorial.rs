@@ -194,7 +194,9 @@ const ZH: &[(&str, &str)] = &[
   pwd                         显示当前目录
   chmod [-R] MODE PATH...     修改权限，如 chmod 644 file、chmod +r file、chmod -R u+rwx dir
   help                        显示命令帮助
-  Tab 补全路径；↑/↓ 命令历史；PgUp/PgDn 滚动输出；不调用 shell（无通配符/管道/任意命令）。
+  结果选择：ls/Tab 列出的文件与目录可用 ↑/↓ 选择（路径填入输入行，高亮并自动滚动）；
+  Enter 打开选中文件；选中目录会进入并自动 ls；也可直接输入已显示结果名称或路径（Tab 补全）后 Enter 打开；
+  无结果时 ↑/↓ 用于命令历史；PgUp/PgDn 滚动输出；不调用 shell（无通配符/管道/任意命令）。
 F3 保存/另存为：保存 JSON 工程（ProjectFile version 1, app "rkt"）。
 F4 关闭：
   有未保存修改时提示 保存并关闭 / 不保存并关闭 / 取消；
@@ -455,7 +457,9 @@ File commands inside the prompt (prompt-local cwd; cd does not change process cw
   pwd                         print current directory
   chmod [-R] MODE PATH...     adjust permissions, e.g. chmod 644 file, chmod +r file, chmod -R u+rwx dir
   help                        show command summary
-  Tab completes paths; ↑/↓ command history; PgUp/PgDn scroll output; no shell (no globs/pipes/arbitrary commands).
+  Results: files/dirs listed by ls or Tab are selectable with ↑/↓ (path filled into input, highlighted and auto-scrolled);
+  Enter opens selected file; selected directory is entered and auto-listed; typing a displayed result name/path (with Tab completion) and pressing Enter also opens it;
+  with no results ↑/↓ browse command history; PgUp/PgDn scroll output; no shell (no globs/pipes/arbitrary commands).
 F3 save/save as: writes JSON project (ProjectFile version 1, app "rkt").
 F4 close:
   Unsaved changes prompt Save & Close / Discard & Close / Cancel;

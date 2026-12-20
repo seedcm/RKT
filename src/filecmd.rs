@@ -13,6 +13,19 @@ pub struct CommandResult {
     pub output: Vec<String>,
     pub error: Option<String>,
     pub new_cwd: Option<PathBuf>,
+    /// Selectable file/directory entries found by ls (line = index in output).
+    pub entries: Vec<FileEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEntry {
+    /// Path token relative to prompt cwd (or absolute/~) used to open/insert.
+    pub path: String,
+    /// File/directory basename.
+    pub name: String,
+    pub is_dir: bool,
+    /// Output line index (in CommandResult.output / prompt output).
+    pub line: usize,
 }
 
 impl CommandResult {
@@ -21,6 +34,7 @@ impl CommandResult {
             output: Vec::new(),
             error: Some(msg),
             new_cwd: None,
+            entries: Vec::new(),
         }
     }
     fn out(lines: Vec<String>) -> Self {
@@ -28,6 +42,7 @@ impl CommandResult {
             output: lines,
             error: None,
             new_cwd: None,
+            entries: Vec::new(),
         }
     }
 }
@@ -38,6 +53,7 @@ pub struct CompletionResult {
     pub cursor: usize,
     pub output: Vec<String>,
     pub error: Option<String>,
+    pub entries: Vec<FileEntry>,
 }
 
 pub fn is_file_command(line: &str) -> bool {
@@ -181,6 +197,16 @@ fn ls(cwd: &Path, args: &[String], zh: bool) -> CommandResult {
     }
     let mut out = Vec::new();
     let mut had_error = None;
+    let mut entries_out: Vec<FileEntry> = Vec::new();
+    let join_token = |raw: &str, name: &str| -> String {
+        if raw == "." {
+            name.to_string()
+        } else if raw.ends_with('/') {
+            format!("{raw}{name}")
+        } else {
+            format!("{raw}/{name}")
+        }
+    };
     for (idx, raw) in paths.iter().enumerate() {
         let path = resolve_from(cwd, raw);
         let meta = match fs::symlink_metadata(&path) {
@@ -230,33 +256,61 @@ fn ls(cwd: &Path, args: &[String], zh: bool) -> CommandResult {
                 match fs::symlink_metadata(&p) {
                     Ok(m) => {
                         let mode = m.permissions().mode();
-                        let mut name_disp = name;
-                        if m.is_dir() {
-                            name_disp.push('/');
-                        } else if m.file_type().is_symlink() {
+                        let is_dir = m.is_dir();
+                        let token = if is_dir {
+                            format!("{}/", join_token(raw, &name))
+                        } else {
+                            join_token(raw, &name)
+                        };
+                        let mut name_disp = token.clone();
+                        if !is_dir && m.file_type().is_symlink() {
                             if let Ok(target) = fs::read_link(&p) {
                                 name_disp.push_str(&format!(" -> {}", target.display()));
                             }
                         }
+                        let line = out.len();
                         out.push(format!(
                             "{} {:>10} {}",
                             format_mode(mode),
                             m.len(),
                             name_disp
                         ));
+                        entries_out.push(FileEntry {
+                            path: token,
+                            name,
+                            is_dir,
+                            line,
+                        });
                     }
                     Err(e) => out.push(format!("ls: '{name}': {e}")),
                 }
             }
         } else {
             let mode = meta.permissions().mode();
-            out.push(format!("{} {:>10} {}", format_mode(mode), meta.len(), raw));
+            let is_dir = meta.is_dir();
+            let token = if is_dir && !raw.ends_with('/') {
+                format!("{raw}/")
+            } else {
+                raw.to_string()
+            };
+            let line = out.len();
+            out.push(format!("{} {:>10} {}", format_mode(mode), meta.len(), token));
+            entries_out.push(FileEntry {
+                path: token,
+                name: Path::new(raw)
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| raw.to_string()),
+                is_dir,
+                line,
+            });
         }
     }
     CommandResult {
         output: out,
         error: had_error,
         new_cwd: None,
+        entries: entries_out,
     }
 }
 
@@ -286,6 +340,7 @@ fn cd(cwd: &Path, args: &[String], zh: bool) -> CommandResult {
         output: vec![format!("{}", canonical.display())],
         error: None,
         new_cwd: Some(canonical),
+        entries: Vec::new(),
     }
 }
 
@@ -494,6 +549,7 @@ fn chmod(cwd: &Path, args: &[String], zh: bool) -> CommandResult {
         output: out,
         error: errors.first().cloned(),
         new_cwd: None,
+        entries: Vec::new(),
     }
 }
 
@@ -604,6 +660,7 @@ pub fn complete_open_path(
             cursor: cur,
             output: Vec::new(),
             error: None,
+            entries: Vec::new(),
         };
     }
     let (dir_part, name_prefix) = match token.rfind('/') {
@@ -625,6 +682,7 @@ pub fn complete_open_path(
                 cursor: cur,
                 output: Vec::new(),
                 error: Some(format!("complete: {}: {e}", search_dir.display())),
+                entries: Vec::new(),
             }
         }
     };
@@ -656,6 +714,7 @@ pub fn complete_open_path(
                     format!("no match: {name_prefix}")
                 }
             )),
+            entries: Vec::new(),
         };
     }
     let mut candidates: Vec<String> = names
@@ -670,6 +729,7 @@ pub fn complete_open_path(
         .collect();
     if names.len() == 1 {
         let replacement = candidates.remove(0);
+        let (name, is_dir) = names[0].clone();
         let mut new_input = input.to_vec();
         let repl_chars: Vec<char> = replacement.chars().collect();
         new_input.splice(start..end, repl_chars.iter().copied());
@@ -678,6 +738,12 @@ pub fn complete_open_path(
             cursor: start + repl_chars.len(),
             output: Vec::new(),
             error: None,
+            entries: vec![FileEntry {
+                path: replacement,
+                name,
+                is_dir,
+                line: 0,
+            }],
         };
     }
     let name_list: Vec<String> = names.iter().map(|(n, _)| n.clone()).collect();
@@ -698,11 +764,13 @@ pub fn complete_open_path(
         if candidates.len() > 200 {
             out.push(format!("  ... (+{})", candidates.len() - 200));
         }
+        let entries = build_completion_entries(&names, &candidates);
         return CompletionResult {
             input: new_input,
             cursor: new_cursor,
             output: out,
             error: None,
+            entries,
         };
     }
     let mut out = vec![format!(
@@ -716,12 +784,29 @@ pub fn complete_open_path(
     if candidates.len() > 200 {
         out.push(format!("  ... (+{})", candidates.len() - 200));
     }
+    let entries = build_completion_entries(&names, &candidates);
     CompletionResult {
         input: new_input,
         cursor: cur,
         output: out,
         error: None,
+        entries,
     }
+}
+
+fn build_completion_entries(names: &[(String, bool)], candidates: &[String]) -> Vec<FileEntry> {
+    names
+        .iter()
+        .zip(candidates.iter())
+        .take(200)
+        .enumerate()
+        .map(|(i, ((name, is_dir), path))| FileEntry {
+            path: path.clone(),
+            name: name.clone(),
+            is_dir: *is_dir,
+            line: i + 1,
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -112,6 +112,64 @@ struct FilePrompt {
     history: Vec<String>,
     history_pos: Option<usize>,
     history_draft: Vec<char>,
+    results: Vec<crate::filecmd::FileEntry>,
+    selected_result: Option<usize>,
+}
+
+impl FilePrompt {
+    fn apply_command_result(&mut self, res: crate::filecmd::CommandResult) {
+        if let Some(cwd) = res.new_cwd {
+            self.cwd = cwd;
+        }
+        self.output = res.output;
+        self.output_scroll = 0;
+        self.error = res.error;
+        self.input.clear();
+        self.cursor = 0;
+        self.results = res.entries;
+        self.selected_result = None;
+        self.history_pos = None;
+    }
+
+    fn enter_directory(&mut self, dir: PathBuf, zh: bool) {
+        self.cwd = dir;
+        self.input.clear();
+        self.cursor = 0;
+        self.output.clear();
+        self.output_scroll = 0;
+        self.error = None;
+        self.selected_result = None;
+        self.results.clear();
+        let res = crate::filecmd::run_file_command(&self.cwd, "ls", zh);
+        self.apply_command_result(res);
+    }
+
+    fn select_result(&mut self, delta: i32) -> bool {
+        if self.results.is_empty() {
+            return false;
+        }
+        let len = self.results.len() as i32;
+        let next = match self.selected_result {
+            None => {
+                if delta < 0 {
+                    len - 1
+                } else {
+                    0
+                }
+            }
+            Some(i) => (i as i32 + delta).clamp(0, len - 1),
+        } as usize;
+        self.selected_result = Some(next);
+        self.input = self.results[next].path.chars().collect();
+        self.cursor = self.input.len();
+        self.error = None;
+        true
+    }
+
+    fn results_navigation_active(&self) -> bool {
+        !self.results.is_empty()
+            && (self.input.is_empty() || self.selected_result.is_some())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1994,6 +2052,8 @@ impl App {
             history: Vec::new(),
             history_pos: None,
             history_draft: Vec::new(),
+            results: Vec::new(),
+            selected_result: None,
         });
     }
 
@@ -2183,33 +2243,101 @@ impl App {
             return false;
         }
         let Some(mut prompt) = self.file_prompt.take() else { return true; };
+        let zh = self.lang.is_zh();
+        let results_nav = prompt.kind == PromptKind::Open && prompt.results_navigation_active();
         match key.code {
             KeyCode::Esc => {
                 self.set_msg_bi("Cancelled".into(), "已取消".into());
             }
             KeyCode::Enter => {
                 let raw: String = prompt.input.iter().collect();
-                if prompt.kind == PromptKind::Open && crate::filecmd::is_file_command(&raw) {
+                if prompt.kind == PromptKind::Open {
                     let trimmed = raw.trim().to_string();
-                    if !trimmed.is_empty() {
-                        prompt.history.push(trimmed);
-                        prompt.history_pos = None;
-                        prompt.history_draft.clear();
+                    let selected_token = prompt
+                        .selected_result
+                        .and_then(|i| prompt.results.get(i))
+                        .map(|e| e.path.clone());
+                    let selected_matches_input =
+                        selected_token.as_deref() == Some(trimmed.as_str());
+                    if crate::filecmd::is_file_command(&raw) && !selected_matches_input {
+                        if !trimmed.is_empty() {
+                            prompt.history.push(trimmed);
+                            prompt.history_pos = None;
+                            prompt.history_draft.clear();
+                        }
+                        let res = crate::filecmd::run_file_command(
+                            &prompt.cwd,
+                            &raw,
+                            zh,
+                        );
+                        prompt.apply_command_result(res);
+                        self.file_prompt = Some(prompt);
+                        return true;
                     }
-                    let res = crate::filecmd::run_file_command(
-                        &prompt.cwd,
-                        &raw,
-                        self.lang.is_zh(),
-                    );
-                    if let Some(cwd) = res.new_cwd {
-                        prompt.cwd = cwd;
+                    let norm = trimmed.trim_matches('"').trim_matches('\'').to_string();
+                    let target_raw = if norm.is_empty() {
+                        selected_token.clone().unwrap_or_default()
+                    } else {
+                        norm
+                    };
+                    if target_raw.is_empty() {
+                        prompt.error = Some(if zh {
+                            "路径为空".into()
+                        } else {
+                            "Path is empty".into()
+                        });
+                        self.file_prompt = Some(prompt);
+                        return true;
                     }
-                    prompt.output = res.output;
-                    prompt.output_scroll = 0;
-                    prompt.error = res.error;
-                    prompt.input.clear();
-                    prompt.cursor = 0;
-                    self.file_prompt = Some(prompt);
+                    let mut chosen_raw = target_raw.clone();
+                    let mut resolved = crate::filecmd::expand_user_path(&chosen_raw);
+                    if !resolved.is_absolute() {
+                        resolved = prompt.cwd.join(&resolved);
+                    }
+                    resolved = fs::canonicalize(&resolved).unwrap_or(resolved);
+                    if !resolved.exists() {
+                        // Typed name may match a path/name shown by the latest ls or Tab list.
+                        let target_trim = target_raw.trim_end_matches('/');
+                        let mut matches: Vec<usize> = prompt
+                            .results
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, e)| {
+                                e.path == target_raw
+                                    || e.name == target_raw
+                                    || e.path.trim_end_matches('/') == target_trim
+                                    || e.name == target_trim
+                            })
+                            .map(|(i, _)| i)
+                            .collect();
+                        matches.sort_unstable();
+                        matches.dedup();
+                        if matches.len() == 1 {
+                            let idx = matches[0];
+                            chosen_raw = prompt.results[idx].path.clone();
+                            prompt.selected_result = Some(idx);
+                            let mut rp = crate::filecmd::expand_user_path(&chosen_raw);
+                            if !rp.is_absolute() {
+                                rp = prompt.cwd.join(&rp);
+                            }
+                            resolved = fs::canonicalize(&rp).unwrap_or(rp);
+                        }
+                    }
+                    if resolved.is_dir() {
+                        if let Ok(canon) = fs::canonicalize(&resolved) {
+                            prompt.enter_directory(canon, zh);
+                            self.file_prompt = Some(prompt);
+                            return true;
+                        }
+                    }
+                    let base = Some(prompt.cwd.clone());
+                    match self.prompt_confirm_at(PromptKind::Open, &chosen_raw, base.as_deref()) {
+                        Ok(()) => {}
+                        Err(e) => {
+                            prompt.error = Some(e);
+                            self.file_prompt = Some(prompt);
+                        }
+                    }
                     return true;
                 }
                 let base = if prompt.kind == PromptKind::Open {
@@ -2230,15 +2358,25 @@ impl App {
                     &prompt.cwd,
                     &prompt.input,
                     prompt.cursor,
-                    self.lang.is_zh(),
+                    zh,
                 );
                 prompt.input = res.input;
                 prompt.cursor = res.cursor;
                 prompt.error = res.error;
+                prompt.selected_result = None;
                 if !res.output.is_empty() {
                     prompt.output = res.output;
                     prompt.output_scroll = 0;
+                    prompt.results = res.entries;
                 }
+                self.file_prompt = Some(prompt);
+            }
+            KeyCode::Up if results_nav => {
+                prompt.select_result(-1);
+                self.file_prompt = Some(prompt);
+            }
+            KeyCode::Down if results_nav => {
+                prompt.select_result(1);
                 self.file_prompt = Some(prompt);
             }
             KeyCode::Up if prompt.kind == PromptKind::Open && !prompt.history.is_empty() => {
@@ -2253,6 +2391,7 @@ impl App {
                 prompt.input = prompt.history[pos].chars().collect();
                 prompt.cursor = prompt.input.len();
                 prompt.error = None;
+                prompt.selected_result = None;
                 self.file_prompt = Some(prompt);
             }
             KeyCode::Down if prompt.kind == PromptKind::Open && prompt.history_pos.is_some() => {
@@ -2266,6 +2405,7 @@ impl App {
                 }
                 prompt.cursor = prompt.input.len();
                 prompt.error = None;
+                prompt.selected_result = None;
                 self.file_prompt = Some(prompt);
             }
             KeyCode::PageUp if prompt.kind == PromptKind::Open => {
@@ -2282,6 +2422,7 @@ impl App {
                     prompt.cursor -= 1;
                     prompt.input.remove(prompt.cursor);
                     prompt.error = None;
+                    prompt.selected_result = None;
                 }
                 self.file_prompt = Some(prompt);
             }
@@ -2289,6 +2430,7 @@ impl App {
                 if prompt.cursor < prompt.input.len() {
                     prompt.input.remove(prompt.cursor);
                     prompt.error = None;
+                    prompt.selected_result = None;
                 }
                 self.file_prompt = Some(prompt);
             }
@@ -2314,12 +2456,14 @@ impl App {
                 prompt.input.clear();
                 prompt.cursor = 0;
                 prompt.error = None;
+                prompt.selected_result = None;
                 self.file_prompt = Some(prompt);
             }
             KeyCode::Char(c) if !ctrl && !c.is_control() => {
                 prompt.input.insert(prompt.cursor, c);
                 prompt.cursor += 1;
                 prompt.error = None;
+                prompt.selected_result = None;
                 self.file_prompt = Some(prompt);
             }
             _ => {
@@ -2395,9 +2539,9 @@ impl App {
         push_wrapped_styled(&mut lines, &hint, theme.muted_style(), width);
         let keys_hint = if kind == PromptKind::Open {
             if zh {
-                "Enter 打开/导入 · Esc 取消 · Ctrl+U 清空 · Tab 补全路径 · ↑/↓ 历史 · PgUp/PgDn 滚动输出 · 命令：ls / cd / pwd / chmod / help"
+                "Enter 打开选中项/输入路径 · Esc 取消 · Ctrl+U 清空 · Tab 补全路径 · ↑/↓ 选择结果/历史 · PgUp/PgDn 滚动输出 · 命令：ls / cd / pwd / chmod / help"
             } else {
-                "Enter open/import · Esc cancel · Ctrl+U clear · Tab complete path · ↑/↓ history · PgUp/PgDn scroll output · commands: ls / cd / pwd / chmod / help"
+                "Enter open selected/typed path · Esc cancel · Ctrl+U clear · Tab complete path · ↑/↓ select result/history · PgUp/PgDn scroll output · commands: ls / cd / pwd / chmod / help"
             }
         } else if zh {
             "Enter 确认 · Esc 取消 · Ctrl+U 清空 · ←/→ Home/End 光标 · Backspace/Delete 删除"
@@ -2415,22 +2559,40 @@ impl App {
             if visible > 0 {
                 let total = prompt.output.len();
                 let max_start = total.saturating_sub(visible);
-                let start = prompt.output_scroll.min(max_start);
+                let selected_line = prompt
+                    .selected_result
+                    .and_then(|i| prompt.results.get(i))
+                    .map(|e| e.line)
+                    .filter(|line| *line < total);
+                let mut start = prompt.output_scroll.min(max_start);
+                if let Some(sel_line) = selected_line {
+                    if sel_line < start {
+                        start = sel_line;
+                    } else if sel_line >= start + visible {
+                        start = (sel_line + 1 - visible).min(max_start);
+                    }
+                }
                 let end = (start + visible).min(total);
                 lines.push(Line::from(Span::styled(
                     format!(
-                        "── {} {}-{}/{} · PgUp/PgDn ──",
+                        "── {} {}-{}/{} · PgUp/PgDn · {} ──",
                         if zh { "输出" } else { "Output" },
                         start + 1,
                         end,
-                        total
+                        total,
+                        if zh { "↑/↓ 选择" } else { "↑/↓ select" }
                     ),
                     theme.muted_style(),
                 )));
-                for line in &prompt.output[start..end] {
+                for idx in start..end {
+                    let style = if Some(idx) == selected_line {
+                        theme.selected_bold_style()
+                    } else {
+                        theme.text_style()
+                    };
                     lines.push(Line::from(Span::styled(
-                        truncate_display(line, width),
-                        theme.text_style(),
+                        truncate_display(&prompt.output[idx], width),
+                        style,
                     )));
                 }
                 clamped_scroll = Some(start);
@@ -6472,20 +6634,20 @@ impl App {
             if fp.kind == PromptKind::Open {
                 return if zh {
                     vec![
-                        "输入路径 Enter 打开/导入",
-                        "ls / cd / pwd / chmod / help 命令",
+                        "Enter 打开选中项/输入路径",
+                        "↑/↓ 选择结果/命令历史",
                         "Tab 路径补全",
-                        "↑/↓ 命令历史",
+                        "ls / cd / pwd / chmod / help 命令",
                         "PgUp/PgDn 滚动输出",
                         "Ctrl+U 清空",
                         "Esc 取消",
                     ]
                 } else {
                     vec![
-                        "type path + Enter to open/import",
-                        "ls / cd / pwd / chmod / help commands",
+                        "Enter open selected/typed path",
+                        "↑/↓ select result/command history",
                         "Tab path completion",
-                        "↑/↓ command history",
+                        "ls / cd / pwd / chmod / help commands",
                         "PgUp/PgDn scroll output",
                         "Ctrl+U clear",
                         "Esc cancel",
@@ -8201,9 +8363,19 @@ mod tests {
             assert!(out.contains("proj.json"), "{out}");
             assert!(out.contains("sub/"), "{out}");
         }
-        // History recall
+        // Up/Down select result entries; input follows selected token
+        assert_eq!(app.file_prompt.as_ref().unwrap().results.len(), 2);
+        app.handle_key(key(KeyCode::Down));
+        assert_eq!(app.file_prompt.as_ref().unwrap().selected_result, Some(0));
+        assert_eq!(app.file_prompt.as_ref().unwrap().input.iter().collect::<String>(), "proj.json");
+        app.handle_key(key(KeyCode::Down));
+        assert_eq!(app.file_prompt.as_ref().unwrap().selected_result, Some(1));
+        assert_eq!(app.file_prompt.as_ref().unwrap().input.iter().collect::<String>(), "sub/");
         app.handle_key(key(KeyCode::Up));
-        assert_eq!(app.file_prompt.as_ref().unwrap().input.iter().collect::<String>(), "ls");
+        assert_eq!(app.file_prompt.as_ref().unwrap().selected_result, Some(0));
+        app.handle_key(ctrl('u'));
+        assert!(app.file_prompt.as_ref().unwrap().input.is_empty());
+        assert_eq!(app.file_prompt.as_ref().unwrap().selected_result, None);
         // cd changes prompt-local cwd, not process cwd
         let old_proc_cwd = std::env::current_dir().unwrap();
         run_cmd(&mut app, "cd sub");
@@ -8236,6 +8408,77 @@ mod tests {
         );
         // Open relative path: resolves against prompt cwd and closes prompt
         run_cmd(&mut app, "proj.json");
+        assert!(app.file_prompt.is_none());
+        assert_eq!(app.file_format, Some(FileFormat::Json));
+        assert_eq!(app.current_path, Some(std::fs::canonicalize(dir.join("proj.json")).unwrap()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn f2_result_selection_directory_enter_and_typed_result_name() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("rkt-f2-sel-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let proj = Song::new();
+        save_project(&dir.join("proj.json"), &proj).unwrap();
+        save_project(&dir.join("sub").join("inner.json"), &proj).unwrap();
+        let mut app = App::new(Song::new(), true, Lang::Zh);
+        app.open_prompt(PromptKind::Open);
+        app.file_prompt.as_mut().unwrap().cwd = dir.clone();
+        let run_cmd = |app: &mut App, cmd: &str| {
+            let p = app.file_prompt.as_mut().unwrap();
+            p.input = cmd.chars().collect();
+            p.cursor = p.input.len();
+            app.handle_key(key(KeyCode::Enter));
+        };
+        // ls -> select directory result and Enter enters it + auto lists contents
+        run_cmd(&mut app, "ls");
+        app.handle_key(key(KeyCode::Down)); // proj.json
+        app.handle_key(key(KeyCode::Down)); // sub/
+        assert_eq!(app.file_prompt.as_ref().unwrap().input.iter().collect::<String>(), "sub/");
+        app.handle_key(key(KeyCode::Enter));
+        {
+            let p = app.file_prompt.as_ref().unwrap();
+            assert_eq!(p.cwd, std::fs::canonicalize(dir.join("sub")).unwrap());
+            assert!(p.output.join("\n").contains("inner.json"), "{:?}", p.output);
+            assert_eq!(p.results.len(), 1);
+            assert!(p.input.is_empty());
+        }
+        // Directly type an appeared result name + Enter opens it
+        run_cmd(&mut app, "inner.json");
+        assert!(app.file_prompt.is_none());
+        assert_eq!(
+            app.current_path,
+            Some(std::fs::canonicalize(dir.join("sub").join("inner.json")).unwrap())
+        );
+        // Reopen: ls sub shows result path sub/inner.json with basename inner.json;
+        // typing basename resolves via displayed result list and opens it.
+        app.open_prompt(PromptKind::Open);
+        app.file_prompt.as_mut().unwrap().cwd = dir.clone();
+        run_cmd(&mut app, "ls sub");
+        assert!(app
+            .file_prompt
+            .as_ref()
+            .unwrap()
+            .results
+            .iter()
+            .any(|r| r.path == "sub/inner.json" && r.name == "inner.json"));
+        run_cmd(&mut app, "inner.json");
+        assert!(app.file_prompt.is_none());
+        assert_eq!(
+            app.current_path,
+            Some(std::fs::canonicalize(dir.join("sub").join("inner.json")).unwrap())
+        );
+        // Reopen: select file result with Down and open with Enter.
+        app.open_prompt(PromptKind::Open);
+        app.file_prompt.as_mut().unwrap().cwd = dir.clone();
+        run_cmd(&mut app, "ls");
+        app.handle_key(key(KeyCode::Down)); // proj.json
+        assert_eq!(app.file_prompt.as_ref().unwrap().input.iter().collect::<String>(), "proj.json");
+        app.handle_key(key(KeyCode::Enter));
         assert!(app.file_prompt.is_none());
         assert_eq!(app.file_format, Some(FileFormat::Json));
         assert_eq!(app.current_path, Some(std::fs::canonicalize(dir.join("proj.json")).unwrap()));

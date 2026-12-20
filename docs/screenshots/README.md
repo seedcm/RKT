@@ -25,7 +25,7 @@
 | [tutorial.png](tutorial.png) | 内置教程 | `F12` 双语 13 页教程 |
 | [export_panel.png](export_panel.png) | 导出格式 | `F7` 导出格式面板 |
 | [file_prompt.png](file_prompt.png) | 文件操作 | `F2` 打开/导入面板（路径输入 + 当前目录/格式/命令提示） |
-| [file_commands.png](file_commands.png) | 文件操作 | F2 面板内执行 `cd src` + `ls` 的目录列表输出 |
+| [file_commands.png](file_commands.png) | 文件操作 | F2 面板内 `cd src` + `ls` 输出，并用 `↑/↓` 选择结果（路径填入输入行，选中项高亮） |
 | [rename_prompt.png](rename_prompt.png) | 项目重命名 | `F6` 修改项目名称 |
 | [close_prompt.png](close_prompt.png) | 关闭/保存确认 | 修改项目后按 `F4` 的关闭确认面板 |
 | [layout_edit.png](layout_edit.png) | 窗口布局 | `Ctrl+0` / `Alt+0` 布局调整模式（方向键缩放、Alt+方向键对调） |
