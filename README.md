@@ -1,72 +1,162 @@
 # RKT (RUST-KEYGEN-TUI)
 
-> **下载、安装、更新与卸载说明见 [INSTALL.md](INSTALL.md)**（含预编译版下载、依赖安装、源码构建、安装/更新/排错）。
+RKT 是一个在终端中运行的 **8 通道 Tracker 音乐编辑器 / 芯片风格软件合成器 / 示波器**。程序使用 Rust 编写（ratatui + crossterm），单个可执行文件；支持编辑和播放音乐、导入与导出工程/模块/音频文件，以及中文/English 界面。
 
-一个用 Rust 编写的 **RKT（RUST-KEYGEN-TUI）keygen / cracktro 风格终端音乐工作站**：8 通道 Tracker 编曲、18 种多芯片/FM/采样器合成引擎（C64 SID / AdLib OPL2 / Game Boy / NES / PC Speaker / Sample PCM 等）、8 通道实时示波器，支持导入 JSON / MOD / XM / IT / WAV / MP3 / VGM，导出多种模块与音频格式，并带有完整文件操作与实时文件信息显示。界面配色与 rtop（`/DATA/GIT/repos/rtop/src/ui/theme.rs`）完全一致，并支持中英文随时切换。
+- 源码仓库：<https://github.com/seedcm/RKT>
+- 下载、构建、安装与卸载：[INSTALL.md](INSTALL.md)
+- 当前实现说明、快捷键、限制与已取消快捷键：[HELP.md](HELP.md)
+- 界面截图索引：[docs/screenshots/README.md](docs/screenshots/README.md)
+- 原始快捷键规范：[RKT-快捷键和功能.md](RKT-快捷键和功能.md)
 
 ![RKT 主界面](docs/screenshots/main_wide_zh.png)
 
-> 全部功能窗口截图与说明见 [docs/screenshots/README.md](docs/screenshots/README.md)。
+## 1. 程序能做什么
 
-## 功能总览
+### 编曲与编辑
 
-### 1. 合成引擎
+- **8 通道 × 64 行 Pattern**；工程包含多个 Pattern 与 order 顺序表，当前限制为最多 128 个 Pattern、128 个 order 槽（运行时会按上限裁剪）。
+- **音符输入**：
+  - 编曲窗口固定使用简谱键 `1`-`7` 输入当前八度 C D E F G A B 音符；`0` 写入 OFF；`u`/`d` 调整当前格音符八度。
+  - `Enter` 打开内嵌代码面板，支持紧凑或空格分隔的代码，例如 `C-404445`、`G-403047`、`C-4 04 445`；支持 `OFF`、`...`、`---`、`--`。
+  - 代码面板按光标所在字段实时列出全部支持值（音符 / 工程乐器 / 效果），每项格式为 `编码：说明`，项间用 ` || ` 分隔；支持 `←/→/Home/End` 移动光标并对已有字符原地覆盖编辑。
+- **单元格内容**：音符（MIDI 0..127）、乐器编号、效果（`0xx` 琶音、`4xx` 颤音、`1xx` 滑音升、`2xx` 滑音降、`Axx` 音量滑；参数为 2 位十六进制 00..FF）。
+- **编辑操作**：撤销/重做（`z`/`t`，内存历史，随打开/关闭项目重置）、应用内复制/粘贴（`c`/`v`，不写入系统剪贴板）、行删除/插入（`x`/`o`）、删除音符与乐器编号并保留效果（`Backspace`）、清除整格（`Del`）、BPM 增减（`=`/`-`，范围 40..300）。
+- **章节（Sections）**：Section 是绑定到 order 槽的名称标记，可设置播放行数（1..1024；超过 64 行时循环播放 64 行 Pattern）和章节速度（1..16 ticks/row）。编曲窗口 `q`/`e` 切换章节，`[` 删除当前章节标记，`]` 在当前章节后新增章节标记并切换，`,`/`.` 调整章节速度；也可在“歌曲与乐器”面板调整。速度优先级：行速度 > 章节速度 > 全局 Speed。
+- **循环段落记录**：`8` 记录起点、`9` 记录终点、`Esc` 取消；仅保存在当前运行内存，不写入工程 JSON，切换/打开项目后清空；编曲窗口 `Space` 播放时若已记录循环段落则只播放该段。
+- **搜索面板**：`Tab` 打开，不区分大小写搜索；结果上方显示字段名（通道/行/代码/简谱/引擎/硬件编码），单行结果与表头对齐；行号为 0 起的网格行号；内容溢出时 `←/→` 横向滚动；`↑/↓` 选择，`Enter` 跳转到对应通道与格子，`Tab` 单次试听当前结果，`Esc` 关闭。
+- **试听**：`f` 试听当前格（含效果），`g` 试听当前行全部通道；`\` 切换输入/调整时的按键发声（默认开启）。
 
-每个乐器可在 Song & Instrument 面板里循环切换以下 18 种引擎：
+### 歌曲与乐器设置
 
-- **PSG / 通用**：Pulse（方波）、Triangle、Saw、Noise（LFSR）、FM 2-op
-- **AdLib / OPL2**：2-op FM，可调 FM ratio / index / feedback 与 OPL2 波形（sine / half-sine / rectified / pulse-sine）
-- **C64 SID**：SID Pulse、SID Saw、SID Triangle、SID Noise（23-bit LFSR）
-- **Game Boy**：Pulse、Triangle（4-bit 阶梯波）、Noise（15-bit LFSR）
-- **NES**：Pulse、Triangle、Noise
-- **PC Speaker**：方波
-- **Sample / PCM 采样器**：导入 MOD/XM/IT 的采样模块乐器、WAV/MP3 音频采样，可继续以音符/效果编辑
+“歌曲与乐器”面板（`Ctrl+2` 聚焦）共 36 项，使用 `↑/↓` 或 `j/k` 选择、`←/→` 或 `h/l` 调整：
 
-每个乐器均可调 Attack / Decay / Sustain / Release（ms）、Volume（0..15）、占空比 / 脉宽（Pulse/SID/GB/NES），以及 FM/OPL2 参数。
+- BPM、Speed（ticks/row）、输入八度、当前乐器编号、合成引擎；
+- 当前乐器参数：脉冲占空比、Attack/Decay/Sustain/Release、Volume、FM ratio/index/feedback、OPL2 波形（仅对应引擎类型可调）；
+- 按键发声开关；
+- 全局引擎与 8 个通道引擎覆盖（优先级：通道引擎 > 全局引擎 > 乐器自带引擎）；
+- 8 个通道静音开关；
+- 当前行速度覆盖、当前章节速度、当前章节行数（1..1024）。
 
-![合成引擎与歌曲乐器参数](docs/screenshots/control_focus.png)
+工程默认包含 11 个乐器。界面可修改现有乐器的合成参数，但不提供新建/删除乐器或采样波形编辑功能；新增采样乐器来自导入的模块/音频或工程 JSON。
 
-### 2. Tracker 编曲
+### 合成器与音频渲染
 
-- **8 通道**，64 行，多 pattern，order 顺序表，整曲循环
-- **历史记录面板（Git 风格，无限步数）**：固定显示 8 行，位于歌曲与乐器窗口下方；每次编辑按项记录操作说明。`Ctrl+3` 聚焦历史窗口，`↑↓` 或 `j/k` 选择，`z` / `t` 在编曲窗口回滚上一步 / 恢复到下一步（与历史位置同步）；当前步骤之后的已执行记录保留并灰色显示；打开/关闭项目重置历史，采样 PCM 不重复占用内存
-- **章节行数自定义**：每个章节可单独设置播放行数（`1..1024`，默认 `64`；超过 64 行时按 64 行 Pattern 循环播放）。在“歌曲与乐器”面板第 36 项“当前章节行数”用 `← / →` 或 `h / l` 调整（旧的 Alt+8/Alt+9 与 Ctrl+B 快捷键已取消）。顶栏在自定义行数时高亮显示 `章节行数 n`（超过 64 行附加 `(循环)`）；播放、WAV/MP3/VGM 渲染与试听遵循限制；随工程 JSON 保存并支持撤回
-- **章节 / 行独立速度**：每个章节和每个 Pattern 行都可设置单独速度（1–16 ticks/行）。编曲窗口 `,` / `.` 增加 / 降低当前章节速度；也可在“歌曲与乐器”面板第 34 项“当前行速度”、第 35 项“当前章节速度”用 `← / →` 或 `h / l` 设置（旧 Alt+T 与 Ctrl+B 快捷键已取消）。优先级 **行速度 > 章节速度 > 全局 Speed**；顶栏 `SPD` 在生效覆盖时高亮并显示 `(行)` / `(章节)`；播放、WAV/MP3/VGM 渲染与试听即时遵循，随工程 JSON 保存并支持撤回
-- **通道关闭（Mute）**：每个通道可单独关闭/启用；编曲窗口按 `s` 切换当前光标通道，或在“歌曲与乐器”面板第 26–33 项逐通道切换。关闭后该通道在播放、预听、`f`/`g` 试听与导出中均不发声，切换立即静音正在发声的通道；Pattern 数据与简谱保留；**静音通道在主界面 Pattern 通道标题（CH1…CH8）、顶栏 `关闭通道 CHx` 及示波器/硬件面板标记中以红色高亮显示**（优先级高于黄色修改标记）；支持撤回
-- **通道 / 全局引擎覆盖**：可单独为每个通道设置合成引擎，也可设置全局引擎；优先级为 **单通道引擎 > 全局引擎 > 单元格乐器自带引擎**。在“歌曲与乐器”面板选择第 17 项“全局引擎”或第 18–25 项“通道 1–8 引擎”用 `← / →` 或 `h / l` 循环切换；编曲窗口 `b` 循环切换当前通道引擎并试听（旧的 Alt+G / Alt+E 已取消）。顶栏显示 `引擎 …` 与 `通道引擎 CHx` 标签（启用覆盖时高亮），通道硬件与编码面板和试听/播放使用实际生效引擎
-- **按键发声开关（默认开启）**：编曲窗口按 `\` 或在“歌曲与乐器”面板第 16 项 `按键发声` 切换开 / 关，并持久化保存到 `~/.config/rkt/config.json`。开启时输入音符、切换引擎/乐器、调整合成参数会即时试听（连续输入替换前一个预听音，示波器同步显示）；关闭后为静默编辑；显式 `f` / `g` 试听不受影响
-- **单元格 / 整行试听**：方向键 / h/k/j/l 选中 Pattern 单元格后，`f` 试听当前格（含效果），`g` 试听当前行全部通道（含效果）；支持多通道混合并同步活动指示与示波器
-- **内嵌帮助界面排版**：教程、快捷键总览、章节管理、文件路径输入区均**内嵌于主界面左侧 Pattern 面板区域**，不再弹出独立浮窗或遮挡其他面板；保留悬挂缩进并在窗口宽度内自动换行；快捷键按类别排列且每个功能只显示唯一规范键位；底部导航提示固定显示；CLI `--help` 同样按统一列宽排版
-- **所有设置即时生效**：BPM/Speed/八度/乐器/合成引擎/占空比/ADSR/音量/FM/OPL2 参数在 ←→ 调整时立即应用到正在播放的通道，并在按键发声开启时触发试听；播放中修改参数会实时更新当前发声音色
-- **撤回 / 重做**：编曲窗口按 `z` 撤回上一步、`t` 重做下一步（与历史记录位置同步；旧的 Ctrl+Z/Ctrl+Y 已取消）；历史步数不设上限（按内存增长），覆盖音符、OFF、清除、效果、参数调整、引擎、通道关闭、速度覆盖、Loop、章节增删改等；采样波形不重复占用历史内存
-- **统一选中高亮指示器**：当前行/播放行色带、通道标题、选中单元格与示波器通道指示器统一使用选中配色；选中的通道/行/单元格以高亮反色条突出显示
-- **内嵌面板与上下文帮助底栏**：所有弹窗（帮助/教程、当前窗口帮助、音符/效果代码面板、搜索面板、导出面板、关闭确认、文件路径输入）全部内嵌于主界面 Pattern 面板区域，不弹出独立浮窗。底栏固定 3 行：第 1 行左侧依次显示 **F1–F12 全局快捷键**，最右显示当前行为/状态信息；第 2/3 行仅显示当前激活窗口或当前面板的主要快捷键提示（每项完整不截断）；`F12` / `?` 打开教程；`Ctrl+F12` / `Ctrl+?` 打开可搜索并执行命令的当前窗口帮助面板；`Esc` 关闭当前面板
-- **简谱输入与代码面板**：编曲窗口固定使用 `1`-`7` 简谱输入（当前八度 C D E F G A B），`0` = OFF，`u` / `d` 调整当前格音符八度；`Enter` 打开内嵌音符 / 效果代码面板，可输入 `C-404445`、`G-403047`、`OFF` 等代码写入当前格；面板根据光标所在字段实时显示当前位置支持的全部内容（音符字段列出全部支持音符，输入完整音符后列出全部乐器，输入完整乐器后列出全部效果）；每项按“具体编码：说明”显示，不带括号，项间用“空格+||+空格”分隔；输入区支持 ←/→ 移动光标并单独覆盖修改光标位置的值，提示随光标位置实时切换；旧的键盘钢琴输入、Alt+J 模式切换、`#` / `b` 简谱前缀与 8/9 输入八度快捷键已取消（升降音可用代码面板输入 C#4 等）
-- **编曲章节（Sections）**：
-  - 章节保存名称 + order，随工程 JSON 保存，顶栏实时显示 `§ 章节名`
-  - 编曲窗口：`q` / `e` 切换上一 / 下一章节，`[` 删除当前章节，`]` 在当前章节后新增章节并切换，`,` / `.` 调整当前章节速度
-  - 旧的 Ctrl+B 章节管理器面板、Alt+N/M/X、Alt+8/9 快捷键已取消；章节行数/速度仍可在歌曲与乐器面板调整
-- **循环段落记录与播放**：编曲窗口按 `8` 记录循环起点、移动光标后按 `9` 记录终点，顶栏显示 `循环行 s-e`；`Esc` 取消记录；`Space` 播放 / 停止（有循环段落时只播放该段落，`F8` / `Ctrl+L` 循环开关打开时循环该段落）
-- **应用内剪贴板**：编曲窗口 `c` 复制当前格、`v` 粘贴到当前格（不使用系统剪贴板；退出应用时清空）
-- **删除音符 / 清除单元格 / 行编辑**：`Backspace` 删除当前光标选中音符（保留效果，并支持撤回）；`Del` 清除整个单元格（音符 + 乐器 + 效果）；`x` 删除当前行（下方行上移）；`o` 在当前格下方插入空行并移动光标（旧的 Ctrl+X 已取消）
-- **固定顶栏/底栏**：顶部固定 2 行（第 1 行其他信息，第 2 行带快捷键的开关标签）；底部固定 3 行（第 1 行左侧 F1–F12 全局快捷键、最右当前行为/状态信息；第 2/3 行当前焦点窗口/面板的主要快捷键提示，每项不截断）；窗口缩放时实时重排
-- **Rust 实现与性能**：核心跟踪器、18 种合成器、示波器、MOD/XM/IT/VGM/JSON/WAV 导入导出、历史时间线、界面与配置全部使用 Rust 原生实现；取消每次启动的 shell 探测（改为 Rust 遍历 PATH），历史快照直接跳过 PCM 采样克隆，绘制热路径避免深拷贝 Instrument，发布版启用 LTO + `codegen-units=1` + strip。仅音频设备输出（paplay/pw-play/aplay）与 MP3 编码/解码（ffmpeg/lame）按需调用系统编解码/音频后端，其余功能不依赖外部命令
-- **播放时自动滚动与实时编辑**：播放时 Pattern 视图自动跟随当前播放行居中滚动，并跟随 order / pattern 切换；播放中手动移动光标或输入音符会暂停光标跟随播放头，避免实时输入丢音，重新播放恢复跟随；停止后停在当前位置，`>` 标记当前播放行
-- **布局与窗口固定行数**：
-  - 左列从上到下：**示波器 → 编曲（Pattern）**；示波器通道列与编曲通道列严格对齐
-  - 右列从上到下：**简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录**
-  - **简谱窗口固定显示 8 行**（内容区 8 行，面板高 10 行）
-  - **历史记录窗口固定显示 8 行**（内容区 8 行，面板高 10 行）
-  - **通道硬件与编码窗口固定显示 8 个通道的信息**：窗口高度足够时每通道 2 行详情，较矮时自动压缩为每通道 1 行，保证 8 个通道全部可见；随窗口大小自适应排布
-  - 编曲面板按宽度自动切换完整 / 紧凑单元格格式；窄屏减少同时显示的通道数并横向滚动，示波器同步对齐；面板高度、控制项标签宽度与顶栏自适应缩放
-- 示例曲使用全部 8 个通道（GB Pulse、NES Triangle、SID Pulse、NES Noise、OPL2 Bell、SID Saw、PC Speaker、GB Noise）
-- 音符列 / 乐器列 / 效果列
-- 效果器：Arpeggio `0xy`、Vibrato `4xy`、SlideUp `1xx`、SlideDown `2xx`、VolumeSlide `Axy`
-- 示例曲 **Neon Keygen** 使用 GB Pulse、NES Triangle、SID Pulse、NES Noise、OPL2 Bell 等音色
+- **18 种软件合成引擎**：
+  - PSG/通用：Pulse、Triangle、Saw、Noise（LFSR）、FM 2-op；
+  - AdLib/OPL2：2-op FM（ratio/index/feedback、4 种 OPL2 波形）；
+  - C64 SID：Pulse、Saw、Triangle、Noise（23-bit LFSR）；
+  - Game Boy：Pulse、Triangle（4-bit 阶梯）、Noise（15-bit LFSR）；
+  - NES：Pulse、Triangle、Noise；
+  - PC Speaker：方波；
+  - Sampler/PCM：播放导入的 PCM 样本（线性插值；无循环点，样本播完停止）。
+- **效果实现**：Arpeggio 以 tick 周期在三音间切换；Vibrato 用相位调制音高；SlideUp/SlideDown 渐进改变音高偏移；VolumeSlide 按十六进制高/低半字节改变音量。
+- **渲染规格**：内部以 44.1 kHz 立体声浮点 PCM 渲染；WAV 导出为 16-bit 立体声 44.1 kHz。示波器读取的是当前合成/预听产生的 PCM 环形缓冲数据，不是系统输出捕获或外部输入分析。
+- **实时播放路径**：后台音频线程按时间片渲染 PCM，并以 raw s16le 立体声 44.1 kHz 写入系统播放器进程；按顺序查找 `paplay`、`pw-play`、`aplay`。找不到可用播放器或写入失败时进入静默运行（时钟与示波器数据仍更新）。`--no-audio` 强制不启动音频后端。
+- 预听（`f`/`g`/按键发声/面板试听）走同一音频线程和渲染器；每个预听音在固定短时长后释放。
 
-#### Tracker 界面截图
+### 示波器、界面与主题
 
-| 主界面（宽屏） | 播放状态 | 窄屏布局 |
+- **主界面面板**：示波器、编曲 Pattern、简谱·实时、通道硬件与编码、歌曲与乐器、历史记录；所有弹窗/面板内嵌在 Pattern 区域，无独立浮窗。
+- **布局**：宽终端（`body.width >= 76` 列）为双列；更窄时为单列垂直排列。顶栏固定 2 行，底栏固定 3 行（第 1 行 F1–F12 全局快捷键 + 状态，第 2/3 行当前焦点窗口快捷键提示）。
+- **焦点与布局调整**：`Ctrl+1/2/3` 聚焦编曲/歌曲与乐器/历史记录；`Ctrl+8` 仅能最大化这三种焦点窗口。`Ctrl+0` 进入布局调整模式（部分终端如 foot 会拦截 Ctrl+0，等价键 `Alt+0` / `Ctrl+Shift+0`）：方向键调整当前焦点窗口大小，`Alt+方向键` 与相邻窗口对调；布局以平铺分割树保存到 `~/.config/rkt/layout.json`，所有窗口铺满 body 区域；`Esc` 取消本次调整。
+- **示波器**：`F9` 循环切换 MIX（混合）、ALL CH（全部通道）、ACTIVE（活动通道）；`F10` 全屏显示 8 个通道示波器；基于渲染 PCM 缓冲绘制，不读取系统音频。
+- **主题**：`Ctrl+9` 循环 5 套预设（默认自动深浅色 / 亮色 / 黑客绿 / 琥珀 / 单色），每套主题包含独立背景色与强调色；设置保存到 `~/.config/rkt/config.json`。若环境设置 `NO_COLOR`，crossterm 会关闭颜色输出，界面变为单色。
+- **语言**：`F11` 在中文/English 间切换并持久化；也可用 `--lang auto|zh|en`。
+
+### 导入与导出
+
+| 格式 | 导入 | 导出 | 当前实现与限制 |
+| --- | --- | --- | --- |
+| 工程 JSON | 支持 | 支持 | `ProjectFile`：`{version:1, app:"rkt", song:Song}`；也兼容直接读取旧版裸 `Song` JSON；保存全部工程数据：乐器参数、PCM 采样、Pattern/Order/Sections、引擎覆盖与静音设置。 |
+| WAV | 支持 | 支持 | 导出 16-bit 立体声 44.1 kHz PCM。导入支持 PCM 8/16/24/32-bit 与 float32（多声道混合为单声道）生成单个 Sample/PCM 乐器工程。 |
+| MOD | 支持 | 支持 | 导入读取 4/6/8CHN 等（最多映射 8 通道）、31 个样本；导出固定 8CHN、最多 31 个 8-bit 单采样乐器；不保留原合成器参数/包络/循环。 |
+| XM | 支持 | 支持 | 导入读取 Pattern/Order/采样（8/16-bit delta）；导出 8 通道、最多 128 个 8-bit 单采样乐器；不保留乐器包络/循环点。 |
+| IT | 支持 | 支持 | 导入支持 sample mode Pattern/Order/采样；导出为 IT 2.14 sample mode、8 通道、8-bit 样本；不保留乐器包络/循环点。 |
+| VGM | 有限支持 | 支持 | 导出 VGM 1.71 芯片寄存器流并嵌入 RKT 工程数据块：C64 SID 映射到 AY8910/SN76489，OPL2/FM → YM3812，GB → DMG，NES → NES APU，PC Speaker → SN76489。导入仅识别含 RKT 嵌入工程数据的 VGM；外部 VGM 不解析。 |
+| MP3 | 支持（需 ffmpeg） | 支持（需 ffmpeg 或 lame） | 导入调用 `ffmpeg` 解码为 WAV 后转为单 Sample/PCM 工程；导出先渲染临时 WAV，再调用 `ffmpeg -codec:a libmp3lame -b:a 192k`，失败时尝试 `lame --preset standard`。 |
+
+- 模块导入只映射 8 个通道和 5 种效果，不支持的模块效果、包络、采样循环等会被忽略；模块/采样统一以 Sample/PCM 乐器播放。
+- 界面导出面板（`F7`）固定输出到当前工作目录的 `export/<曲名slug>.<ext>`，不弹出路径选择；命令行 `--export-* <路径>` 可指定任意路径。
+- 所有导入导出中，外部进程仅用于音频播放（paplay/pw-play/aplay）与 MP3 编解码（ffmpeg/lame）；其余格式为内置实现。
+
+### 文件、配置与项目历史
+
+- `F2` 输入文件路径导入（相对/绝对/`~`），无图形文件浏览器；`F3` 保存/另存为 JSON；`F4` 关闭项目（有未保存修改时询问；有内存项目历史时返回上一个项目；无历史则退出确认）；`F6` 仅修改项目名称/导出 slug，不重命名磁盘文件。
+- 项目历史为内存快照栈（最多 32 个；打开/新建前压入当前项目），不保存历史编辑时间线。
+- `F5` 重置当前工程为默认值，并重置主题与布局（删除 `layout.json`）；语言偏好保留。
+- 配置路径：`$XDG_CONFIG_HOME/rkt/` 或 `~/.config/rkt/`：
+  - `config.json`：`lang`、`key_audition`、`theme`；
+  - `layout.json`：`Ctrl+0` 保存的平铺布局树。
+  - 兼容读取旧路径 `~/.config/keygen-tui/config.json`。
+
+## 2. 程序不能做什么 / 当前限制
+
+- **仅键盘终端界面**：无鼠标操作、无图形窗口、无系统托盘；界面布局依赖终端字符网格与颜色支持。
+- **无 MIDI 输入/输出、无 MIDI 文件导入导出**；无音频录制、无麦克风/线路输入、无外部音频分析（示波器只显示程序自身渲染的 PCM）。
+- **无音频插件/音源**：不支持 VST/AU/LV2、SoundFont（SF2）或外部合成器；18 种引擎为内置软件算法实现，目标是芯片风格声音生成，不是硬件逐周期精确仿真。
+- **无内置音频设备访问**：实时播放完全依赖系统 `paplay` / `pw-play` / `aplay` 之一；没有它们或启动失败时只能静默运行。MP3 导入必须有 `ffmpeg`；MP3 导出必须有 `ffmpeg` 或 `lame`。
+- **无采样管理/编辑**：界面不能新建或删除乐器、不能录制或绘制采样波形；PCM 采样来自导入文件或工程 JSON；采样不保存循环点/包络。
+- **模块导入/导出为有损映射**：最多 8 通道；只支持 5 种效果；导入/导出不保留模块乐器的包络、循环点、automation 等；导出把内部合成器乐器烘焙为单采样 8-bit PCM。
+- **VGM 仅支持 RKT 自己导出的文件重新导入编辑**；不能导入外部 VGM 播放或转换为可编辑 Pattern。
+- **无多文档标签页/磁盘最近项目列表**；项目历史只限内存 32 个快照；撤销历史、应用剪贴板、循环段落起止、搜索选中状态不写入工程文件（打开/关闭项目时撤销历史与循环段落清空）。
+- **界面不支持新建/删除或重命名乐器、编辑采样波形、混音台/效果器链、自动化和键盘钢琴输入**；输入固定为 1-7 简谱或代码面板。
+- **仅预编译 Linux x86_64**（glibc）；其他平台需从源码构建并使用相应系统音频/编码工具。
+- **终端兼容性**：应用启用 Kitty 键盘增强协议以接收 Ctrl+数字；不支持该协议的终端上部分 Ctrl+数字快捷键可能无法收到。foot 会自行拦截 `Ctrl+0`，请用 `Alt+0` 或 `Ctrl+Shift+0`。若设置 `NO_COLOR`，颜色输出被禁用。
+
+## 3. 当前实现与原理（摘要）
+
+- **数据模型**：`Song` 保存标题、BPM、Speed、整曲循环、乐器列表、Pattern 列表、order 顺序、Sections、全局/通道引擎覆盖和通道静音。`Pattern` 为 64 行 × 8 个 `Cell`（音符/乐器/效果）。乐器保存合成引擎类型、ADSR 毫秒/比例参数、音量、占空比、FM/OPL2 参数与可选 PCM 采样数据。
+- **播放/渲染**：`Renderer` 按行与 tick 推进 Pattern，驱动 8 个 `Channel` 合成器并混合为立体声帧；BPM、Speed、章节/行速度决定行时长；效果在每个 tick 修改音高/音量或触发音符。后台音频线程按约 10 ms 时间片生成 PCM 并写入外部播放器 stdin；同时写入共享环形缓冲供示波器读取。
+- **界面**：`App` 保存编辑状态、面板/输入框/帮助面板状态；每帧由 ratatui 绘制终端缓冲；弹窗作为 Pattern 区域内的模态面板处理键盘事件；布局模式在平铺分割树上修改比例（方向键）或交换叶节点面板（`Alt+方向键`）。
+- **持久化**：工程为 JSON；偏好为 `config.json`；自定义布局为 `layout.json`。采样数据随工程 JSON 序列化保存（不重复写入撤销历史的内存快照）。
+- **代码结构**（单 crate）：
+
+```text
+src/main.rs      CLI 参数解析、加载/无界面导出/TUI 启动
+src/song.rs      Song/Pattern/Instrument/Section/Effect、18 种引擎枚举、默认乐器与示例曲
+src/synth.rs     合成器 Channel、Renderer、效果处理、PCM 采样播放
+src/audio.rs     音频线程、外部播放器管道、预听与示波器环形缓冲
+src/import.rs    JSON/MOD/XM/IT/WAV/MP3/VGM 导入
+src/export.rs    JSON/WAV/MOD/XM/IT/MP3 导出与乐器采样烘焙
+src/vgm.rs       VGM 1.71 寄存器流导出与工程数据嵌入
+src/theme.rs     5 套主题及背景配色
+src/i18n.rs      中英文语言与配置读写
+src/tutorial.rs  内置 13 页双语教程
+src/shortcuts.rs 当前/已取消快捷键数据
+src/tui.rs       终端界面、面板、交互事件、布局、帮助与测试
+```
+
+## 4. 构建、测试与运行
+
+依赖与安装步骤见 **[INSTALL.md](INSTALL.md)**。常用命令：
+
+```bash
+cargo test --offline
+cargo build --release --offline
+./target/release/rkt --help
+```
+
+常用运行参数：
+
+```text
+rkt                         默认载入内置示例曲 Neon Keygen
+rkt --new                   新建空白工程
+rkt --load FILE             导入 JSON/MOD/XM/IT/WAV/MP3/VGM
+rkt --no-audio              静音运行（渲染与示波器仍工作）
+rkt --lang auto|zh|en       界面语言
+rkt --export-wav FILE       无界面导出 WAV（另有 --export-mod/-xm/-it/-vgm/-mp3/-save-project/--export-all）
+```
+
+全部命令行选项见 `rkt --help`；快捷键见 [HELP.md](HELP.md) 及程序内 `F12` / `Ctrl+F12`。
+
+## 5. 界面截图
+
+以下截图来自当前版本的终端界面；全部截图与说明见 [docs/screenshots/README.md](docs/screenshots/README.md)。
+
+<details>
+<summary>编曲、代码面板、搜索与布局</summary>
+
+| 主界面（150×46） | 播放状态 | 窄屏（72×44） |
 | --- | --- | --- |
 | ![主界面](docs/screenshots/main_wide_zh.png) | ![播放状态](docs/screenshots/playing.png) | ![窄屏布局](docs/screenshots/main_narrow_zh.png) |
 
@@ -74,69 +164,26 @@
 | --- | --- | --- |
 | ![音符提示](docs/screenshots/note_panel_notes.png) | ![乐器提示](docs/screenshots/note_panel_instruments.png) | ![效果提示](docs/screenshots/note_panel_effects.png) |
 
-| Tab 搜索与字段表头 | 历史记录焦点 | 布局调整模式 |
+| Tab 搜索 | 歌曲与乐器焦点 | 历史记录焦点 |
 | --- | --- | --- |
-| ![Tab 搜索](docs/screenshots/tab_search.png) | ![历史记录焦点](docs/screenshots/history_focus.png) | ![布局调整模式](docs/screenshots/layout_edit.png) |
+| ![Tab 搜索](docs/screenshots/tab_search.png) | ![歌曲与乐器](docs/screenshots/control_focus.png) | ![历史记录](docs/screenshots/history_focus.png) |
 
-### 3. 示波器
+| 布局调整模式 | 全屏示波器 | English 界面 |
+| --- | --- | --- |
+| ![布局调整模式](docs/screenshots/layout_edit.png) | ![全屏示波器](docs/screenshots/fullscreen_scope.png) | ![English 界面](docs/screenshots/main_english.png) |
 
-- **示波器窗口位于编曲窗口上方**：按对齐的通道列显示各通道示波器，与下方编曲通道垂直对齐
-- **通道列宽随窗口自适应**：编曲通道列宽自适应，示波器使用相同列几何保持对齐；窄屏横向滚动通道时同步保持对齐
-- 按 `F9` / `Ctrl+K` 在三种模式间切换（普通界面中作用于示波器窗口，全屏模式同样可用）：
-  - **混合 (MIX)**：显示单一混音波形
-  - **全部通道 (ALL CH)**：显示所有可见通道的示波器（默认模式）
-  - **活动通道 (ACTIVE)**：只显示当前有声音/正在发声的通道示波器
-  - **全屏布局（`F10` / `Ctrl+P`）**：隐藏其他面板，8 个通道从最上到最下单独排列，每个占满窗口宽度，尽可能放大每个示波器；再按或 `Esc` 退出
-- 右侧栏顺序为 **简谱 · 实时 → 通道硬件与编码 → 歌曲与乐器 → 历史记录**。通道硬件与编码窗口固定显示 8 个通道的信息：逐通道显示引擎/硬件名称、当前乐器与音符、寄存器/编码摘要（GB NRxx、NES $40xx、SID PW/AD/SR、OPL2 ratio/idx、PCM 采样、PIT 分频等）以及当前 Pattern 格子的十六进制编码（音符 / 乐器 / 效果 / 参数 4 字节）；高度足够时每通道两行详情，较矮时自动单行，保证 8 个通道全部可见
-- **「简谱 · 实时」面板位于通道硬件与编码窗口上方（右列顶部）**：固定显示 8 行简谱（内容区 8 行），将当前 Pattern 的各通道音符实时转换为简谱网格，标题显示当前行范围与 `1=C`；记号规则为 `1-7` = C D E F G A B、`#` 升号、`'` 高八度、`,` 低八度、`0` = OFF/休止、`·` = 空白；随光标/播放行自动滚动，编辑、撤回、切换 Pattern/Order 与播放时实时刷新，当前行/选中格高亮显示
-- **通道示波器标题随信号实时高亮/变暗**：
-  - 有信号（通道活跃或正在预听）时，标题（CH1…CH8）使用与 CH4 闪烁相同的选中高亮色（白字 + 深蓝背景），标记变为 ●
-  - 无信号时标题立即降低为次要暗色，标记变为 ○
-  - 播放中短促鼓点会像 CH4 一样随每次发声高亮、结束后变暗；所有通道行为完全一致
-  - **只有标题名称的颜色/高亮会变化，示波器波形本身保持恒定颜色与稳定绘制，不闪烁**
-- 波纹颜色统一使用主题强调色，不再随振幅变化（已取消振幅变色功能）
-- Braille 点阵波形，实时刷新（约 30 FPS）
-- 演奏时当前播放行以 `>` 标记，当前行/播放行色带横贯所有可见通道，并在播放时自动居中滚动
+</details>
 
-![全屏示波器](docs/screenshots/fullscreen_scope.png)
+<details>
+<summary>导出、主题与文件/帮助面板</summary>
 
-### 4. 双语界面
+| 导出格式面板 | 内置教程 | 当前窗口帮助 |
+| --- | --- | --- |
+| ![导出格式面板](docs/screenshots/export_panel.png) | ![内置教程](docs/screenshots/tutorial.png) | ![当前窗口帮助](docs/screenshots/shortcut_help.png) |
 
-- 按 `F11` / `Ctrl+U` 在 **中文 / English** 间即时切换，偏好保存到 `~/.config/rkt/config.json`（兼容读取旧的 `~/.config/keygen-tui/config.json`）；`Ctrl+9` 循环切换主题并保存到同一配置文件
-- 启动参数：`--lang auto|zh|en`
-- 帮助浮层、面板标题、设置项、状态消息、底部快捷键提示均双语
-
-![English interface](docs/screenshots/main_english.png)
-
-### 5. 导出格式
-
-| 格式 | 快捷键 | 命令行参数 | 说明 |
-| --- | --- | --- | --- |
-| 工程 JSON | `Ctrl+S` | `--save-project` | 可导入（Ctrl+O / --load / --import）重新编辑 |
-| WAV | `F3` | `--export-wav` | 16-bit 立体声 44.1kHz |
-| 8 通道 MOD | `F4` | `--export-mod` | `8CHN` 扩展魔数（libopenmpt/OpenMPT/ffmpeg 支持），8 通道，乐器烘焙为 8-bit 采样 |
-| FastTracker II XM | `F5` | `--export-xm` | 8 通道，delta 编码采样乐器 |
-| Impulse Tracker IT | `F6` | `--export-it` | IT 2.14，sample mode，8 通道 pattern packing |
-| VGM 芯片音乐 | `F7` | `--export-vgm` | YM3812 / AY8910 / SN76489 / Game Boy DMG / NES APU 寄存器级写入 + 精确 wait；内嵌 RKT 工程数据块，可在 RKT 中重新导入编辑 |
-| MP3 | `F8` | `--export-mp3` | 先渲染 WAV，再调用 ffmpeg/libmp3lame（回退 lame） |
-| 全部导出 | `F11` | `--export-all <DIR>` | 一次生成 json/wav/mod/xm/it/vgm/mp3 |
-
-导出默认写入当前目录的 `export/<slug>.*`，其中 slug 来自曲名（如 `neon-keygen`）。
-
-**VGM 说明：** VGM 没有标准 C64 SID 命令，因此 SID 音色在 VGM 中映射到最接近的 PSG（AY8910 音调 / SN76489 噪声）；OPL2/通用 FM → YM3812，Game Boy → DMG，NES → NES APU，PC Speaker → SN76489。**WAV / MP3 / MOD / XM / IT 均使用程序内置的真实 SID / OPL2 / GB / NES / PC Speaker 合成器渲染。**
-
-![导出格式面板](docs/screenshots/export_panel.png)
-
-### 6. rtop 风格界面
-
-- 直接采用 rtop 源码 `src/ui/theme.rs` 的调色板：
-  - 深色主题：蓝色强调 `#56B6FF`、绿色 `#56D38D`、黄色 `#F0C45C`、红色 `#FF6B81`、浅蓝信息 `#93B3FF`、次要文字 `#788492`、正文 `#E2E8F0`、边框 `#3A4652`、选中背景 `#243A4C` / 文字 `#FFFFFF`、监视高亮 `#FFD666` / `#3F3419`
-  - 同时包含 rtop 的浅色主题配色，按 `COLORFGBG` 自动选择（与 rtop `theme = "auto"` 规则相同）
-- **每套主题均带配套背景色**：默认深色、亮色、黑客绿、琥珀、单色主题各自绘制完整背景（深色板 / 浅色板 / 绿黑板 / 琥珀暗板 / 单色暗板），亮色主题在深色终端下也保持深色文字 + 浅色背景的可读性；顶栏、边框、选中条与高亮标签均使用对应主题强调色
-- 面板标题使用强调蓝色加粗，边框使用灰蓝色，选中行/单元格使用深蓝底白字
-- 顶栏、折叠提示、状态消息、教程浮层的排版风格与 rtop 一致
-- **非默认功能标签高亮**：播放、循环开、非默认示波器模式、简谱输入、切换后的语言、全屏、通道/全局引擎覆盖、通道静音等状态在顶栏、标题与控制项中以对应高亮色显示；默认/关闭状态使用普通次要颜色
-- 所有面板、对齐的示波器/编曲通道列、固定 8 行的简谱/历史窗口、8 通道硬件面板与提示文本会随终端窗口大小自动缩放重排
+| 导入文件路径输入 | 重命名项目 | 关闭/保存确认 |
+| --- | --- | --- |
+| ![导入文件路径输入](docs/screenshots/file_prompt.png) | ![重命名项目](docs/screenshots/rename_prompt.png) | ![关闭/保存确认](docs/screenshots/close_prompt.png) |
 
 ![五套主题](docs/screenshots/themes.png)
 
@@ -144,208 +191,4 @@
 | --- | --- | --- | --- |
 | ![亮色主题](docs/screenshots/theme_light.png) | ![黑客绿](docs/screenshots/theme_hacker_green.png) | ![琥珀](docs/screenshots/theme_amber.png) | ![单色](docs/screenshots/theme_mono.png) |
 
-![布局调整模式](docs/screenshots/layout_edit.png)
-
-### 7. 文件操作、导入与文件信息
-
-#### 文件操作与快捷键
-
-| 操作 | 快捷键 | 行为 |
-| --- | --- | --- |
-| 新建项目 | `F1` / `Ctrl+N` | 恢复默认项目设置并创建空白工程（项目历史栈保留原项目） |
-| 打开 / 导入 | `F2` / `Ctrl+O` | 输入路径导入支持格式（相对/绝对/`~`） |
-| 保存 / 另存为 | `F3` / `Ctrl+S` | 保存当前 JSON 工程；未保存或非 JSON 来源时打开保存面板 |
-| 关闭项目 | `F4` / `Ctrl+Q` | 提示是否保存；返回历史项目或退出确认/新建项目流程 |
-| 重命名项目 | `F6` / `Ctrl+E` | 修改当前项目名称（顶栏与导出 slug） |
-| 重置设置 | `F5` / `Ctrl+R` | 重置项目与主题/布局等设置为默认 |
-| 导出面板 | `F7` / `Ctrl+D` | JSON / WAV / MOD(8CHN) / XM / IT / VGM / MP3 / ALL |
-| 路径 / 文本面板 | `Enter` / `Esc` / `Ctrl+U` | 确认 / 取消 / 清空；`←`/`→`/Home/End 移动光标，Backspace/Delete 删除 |
-
-> 每个功能按键以 [HELP.md](HELP.md) 与规范 `RKT-快捷键和功能.md` 为准；旧快捷键与取消功能单独列在 HELP.md。所有帮助与输入面板均内嵌在主界面中。
-
-| 导入文件路径输入 | 重命名项目 | 关闭/保存确认 |
-| --- | --- | --- |
-| ![导入文件路径输入](docs/screenshots/file_prompt.png) | ![重命名项目](docs/screenshots/rename_prompt.png) | ![关闭/保存确认](docs/screenshots/close_prompt.png) |
-
-#### 支持导入的格式
-
-- **JSON**：完整恢复可编辑工程（含乐器、采样与 Pattern）
-- **MOD**：解析 4/6/8CHN 等通道数、Pattern、Order、音符、效果与采样乐器
-- **XM**：解析 Pattern、Order、乐器、采样（含 8/16-bit delta 采样解码）
-- **IT**：解析 sample mode 的 Pattern、Order、采样与效果器
-- **WAV**：解码 PCM 8/16/24/32-bit 或 float32，生成可播放/编辑的 Sample/PCM 工程
-- **MP3**：通过 ffmpeg 解码为 WAV 采样，生成可播放/编辑的 Sample/PCM 工程
-- **VGM**：RKT 导出的 VGM 内嵌了自定义数据块中的可编辑工程数据，可导入继续编辑；没有内嵌工程数据的外部 VGM 会提示无法编辑
-
-MOD/XM/IT 的 Pattern 最多映射到 8 个通道；模块采样与 WAV/MP3 使用内置 Sample/PCM 采样器乐器，可在 Tracker 中修改音符、八度、效果与其他通道，再导出任意格式。导入原始模块/音频文件不会被覆盖。
-
-#### 主界面文件信息
-
-顶栏第一行实时显示：
-
-```text
- 格式: JSON  ·  大小: 138.9 KB  ·  文件: /path/to/project.json
-```
-
-- 格式：`JSON / MOD / XM / IT / WAV / MP3 / VGM / NEW`
-- 大小：每帧从磁盘读取当前文件真实大小并格式化（B / KB / MB / GB），文件被外部修改或保存后立即更新
-- 文件：当前路径；未保存时显示 `(未保存)`
-- 编辑后未保存时追加 `· 已修改 *`；若当前 Pattern 的某些通道存在未保存修改，顶栏改为显示 `已修改 CH1,CH3 *` 并以黄色高亮，同时主界面 Pattern 通道标题中对应列标签（CH1…CH8）以**黄色高亮**显示，一眼识别被修改的通道；保存/另存/加载/关闭或撤回回原始状态后自动恢复；通道引擎/全局引擎/通道关闭的修改也计入对应通道
-- 命令行同样支持导入：`rkt --load/--import FILE`，可与无界面导出组合使用
-
-### 8. 内置详细教程（中英双语 13 页）
-
-按 `F12` 或 `?` 打开（`Esc` 或 `F12`/`?` 关闭）；`Ctrl+F12` / `Ctrl+?` 打开当前窗口可搜索并执行命令的快捷键帮助面板。教程已按新快捷键规范全面重写：
-
-1. 快速开始：启动参数、新界面布局、第一次操作流程
-2. 全局快捷键（按新规范）：F1-F12 / Ctrl 快捷键 / 移动 / 窗口帮助
-3. 编曲窗口快捷键与编辑：1-7 简谱、音符搜索、行/章节/循环/剪贴板/试听
-4. 音符与效果代码面板：C-404445、G-403047、OFF 与格式错误处理
-5. 章节、循环段落与历史：q/e/[/]/,/.、8/9 循环记录、z/t、c/v
-6. 界面布局与固定窗口：示波器上移、简谱上移、固定 8 行、硬件 8 通道、Ctrl+8 / Ctrl+0 布局
-7. 示波器、主题与配置：F9/F10、Ctrl+9 五套主题、config.json 与 layout.json
-8. 歌曲与乐器面板：36 项设置、方向键/hjkl、引擎/静音/速度优先级
-9. 乐器与合成器基础：18 种引擎、参数与效果器
-10. 编曲教学：节奏、旋律、8 通道与章节编排
-11. 文件导入、导出与项目：F1-F7 文件流程、F4 关闭确认、导出面板
-12. 帮助、窗口帮助与故障排查：F12 / Ctrl+F12、内嵌面板、常见问题
-13. 快捷键迁移与新旧差异：新旧键位对照、已取消功能与规范冲突摘要（完整清单见 HELP.md）
-
-教程内操作：`←`/`→` 或 `h`/`l` 翻页，`↑`/`↓` 或 `j`/`k` 滚动，`1`-`9` 直接跳页，`Home` 顶部，`F12`/`Esc` 关闭。
-
-| 内置教程 | 当前窗口可搜索帮助 |
-| --- | --- |
-| ![内置教程](docs/screenshots/tutorial.png) | ![当前窗口可搜索帮助](docs/screenshots/shortcut_help.png) |
-
-## 下载、构建与安装
-
-详细步骤（Release 下载与校验、系统依赖、源码构建、安装、更新、卸载、常见问题）请见 **[INSTALL.md](INSTALL.md)**。快速命令：
-
-```bash
-git clone https://github.com/seedcm/RKT.git
-cd RKT
-cargo build --release
-mkdir -p ~/.local/bin
-install -m 755 target/release/rkt ~/.local/bin/rkt
-```
-
-如果 Cargo 依赖已经缓存，可将构建命令换为 `cargo build --release --offline`。预编译二进制、SHA256 校验和下载方式见 [INSTALL.md](INSTALL.md) 与 [GitHub Releases](https://github.com/seedcm/RKT/releases)。
-
-运行：
-
-```bash
-rkt                  # 默认示例曲 Neon Keygen
-rkt --lang zh        # 强制中文界面
-rkt --new            # 新建空白工程
-rkt --no-audio       # 静音模式，示波器仍工作
-rkt --load out/neon-keygen.json
-```
-
-实时播放优先通过 `paplay` / `pw-play` / `aplay` 管道输出 44.1kHz 立体声 PCM；无音频后端时自动静默时钟降级。
-
-无界面导出：
-
-```bash
-rkt --export-all out
-rkt --export-wav out/a.wav --export-xm out/a.xm
-rkt --export-it out/a.it --export-vgm out/a.vgm --export-mp3 out/a.mp3
-```
-
-
-## 快捷键
-
-快捷键已按根目录 `RKT-快捷键和功能.md` 全面重构。**完整的已取消旧快捷键、规范冲突与简化实现清单见 [HELP.md](HELP.md)**。
-
-### 全局（忽略大小写）
-
-| 键 | 作用 |
-| --- | --- |
-| `Esc` | 关闭当前面板；无面板时停止 / 取消当前所有操作 |
-| `F1` / `Ctrl+N` | 新建项目（恢复默认项目设置） |
-| `F2` / `Ctrl+O` | 打开 / 导入文件 |
-| `F3` / `Ctrl+S` | 保存 / 另存为 |
-| `F4` / `Ctrl+Q` | 关闭当前项目（保存提示；项目历史；退出确认） |
-| `F5` / `Ctrl+R` | 重置当前项目所有设置（含主题与布局） |
-| `F6` / `Ctrl+E` | 重命名当前项目 |
-| `F7` / `Ctrl+D` | 导出面板（JSON/WAV/MOD/XM/IT/VGM/MP3/ALL） |
-| `F8` / `Ctrl+L` | 循环播放开 / 关 |
-| `F9` / `Ctrl+K` | 循环切换示波器模式 |
-| `F10` / `Ctrl+P` | 全屏示波器开 / 关 |
-| `F11` / `Ctrl+U` | 中文 / English 切换 |
-| `F12` / `?` | 打开系统帮助与详细教程 |
-| `Ctrl+F12` / `Ctrl+?` | 当前窗口帮助：可搜索并执行适用快捷键 |
-| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | 聚焦 编曲 / 歌曲与乐器 / 历史记录 |
-| `Ctrl+8` | 最大化 / 恢复当前焦点窗口 |
-| `Ctrl+9` | 循环切换主题（保存到配置文件） |
-| `Ctrl+0` | 布局调整模式：方向键调整焦点窗口大小（←减宽、→增宽、↑减高、↓增高），Alt+方向键与周围窗口对调；再按保存；终端拦截时（如 foot）可用 `Alt+0` / `Ctrl+Shift+0` |
-| `h`/`←`、`l`/`→`、`k`/`↑`、`j`/`↓` | 移动光标 / 通道（k 上移、j 下移）；其他窗口可调设置项时降低 / 提高数值 |
-
-### 编曲窗口专用（忽略大小写）
-
-| 键 | 作用 |
-| --- | --- |
-| `1`-`7` | 简谱输入当前格音符 |
-| `8` / `9` | 记录循环段落起点 / 终点（Esc 取消） |
-| `0` | 写入 OFF |
-| `Enter` | 音符 / 效果代码面板（如 `C-404445`、`G-403047`） |
-| `\` | 按键发声开 / 关 |
-| `Tab` | 音符关键字搜索面板：不区分大小写；搜索结果上方显示字段名称行（通道/行/代码/简谱/引擎/硬件编码），结果单行为字段内容并按列对齐；行号与编曲网格一致（从 00 开始）；内容超出窗口时 `←→` 方向键横向滚动；`↑↓` 方向键选择（仅一个结果默认选中），`Enter` 跳转到对应通道和格子；取消循环试听，按 `Tab` 仅试听当前选中的内容一次；`Esc` 关闭窗口；规范中与“按住详情”存在冲突，见 HELP.md |
-| `=` / `-` | 增加 / 降低 BPM |
-| `u` / `d` | 当前格音符八度升 / 降 |
-| `Backspace` | 删除当前格内容，保留效果 |
-| `Del` | 删除当前格所有内容（含效果） |
-| `x` / `o` | 删除当前行 / 在下方插入一行 |
-| `q` / `e` | 切换上一 / 下一章节 |
-| `[` / `]` | 删除当前章节 / 在当前章节后新增并切换 |
-| `Space` | 播放 / 停止（有循环段落时只播放该段落） |
-| `f` / `g` | 试听当前格 / 当前行所有通道 |
-| `s` | 静音 / 取消静音当前通道 |
-| `z` / `t` | 历史回滚上一步 / 恢复到下一步 |
-| `c` / `v` | 复制 / 粘贴当前格（应用剪贴板） |
-| `,` / `.` | 增加 / 降低当前章节速度 |
-| `b` | 循环切换当前通道引擎并试听 |
-
-### 已取消 / 待调整
-
-旧快捷键（全部 `Alt+*`、旧 F1-F12 分配、旧 Tab 焦点切换、Ctrl+Z/Y、键盘钢琴输入、`#`/`b` 升降号、旧 PgUp/PgDn/Home/End 等）已停用；详见 [HELP.md](HELP.md) 的“被取消的旧快捷键与功能”和“规范内部冲突”章节。
-
-
-## 目录结构
-
-```
-src/
-├── main.rs     命令行入口：TUI / 各格式无界面导出 / --lang
-├── song.rs     曲谱模型、18 种合成引擎（含 Sample/PCM）、乐器参数、示例曲
-├── import.rs   导入 JSON / MOD / XM / IT / WAV / MP3 / VGM 解析器
-├── synth.rs    芯片/FM 合成器、效果器、Tracker Renderer、分通道帧输出
-├── audio.rs    实时音频线程（系统播放器管道）与每通道示波器缓冲
-├── export.rs   WAV / MOD / XM / IT / MP3 / 工程 JSON 导出
-├── vgm.rs      VGM 1.71 多芯片寄存器级导出
-├── i18n.rs     中英文双语与语言偏好持久化
-├── theme.rs   与 rtop src/ui/theme.rs 相同的深浅色调色板
-├── shortcuts.rs 双语快捷键参考数据 + 已取消快捷键列表
-├── tutorial.rs 内置双语详细教程（13 页：新快捷键规范 + 操作 + 编曲教学 + 迁移说明）
-└── tui.rs      rtop 风格 ratatui 界面、8 通道示波器、教程、快捷键/面板交互
-HELP.md        已取消快捷键、规范冲突与待调整项清单
-docs/screenshots/  全部功能窗口真实终端截图与截图索引 README
-```
-
-## 测试
-
-```bash
-cargo test --offline
-```
-
-测试覆盖：音名往返、8 通道示例曲完整性、全部 18 种合成引擎非静音、即时预听音频、播放中参数即时更新、Renderer 终点、WAV / 8CHN MOD / XM / IT 头与魔数、VGM 头与流结构、工程 JSON 往返、各格式导入往返（MOD/XM/IT/VGM/WAV）、键位映射、简谱映射、示波器模式循环、撤销/重做与内嵌面板/快捷键总览、双语教程页完整性等。
-
-## 样例文件
-
-`out/` 中提供由示例曲 `Neon Keygen` 导出的全部格式：
-
-- `out/neon-keygen.wav`
-- `out/neon-keygen.mp3`
-- `out/neon-keygen.mod`
-- `out/neon-keygen.xm`
-- `out/neon-keygen.it`
-- `out/neon-keygen.vgm`
-- `out/neon-keygen.json`
+</details>

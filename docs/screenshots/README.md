@@ -1,6 +1,6 @@
 # RKT 界面截图索引
 
-本目录包含 RKT 当前版本（v0.5.0）全部主要功能窗口的真实终端截图。截图由 release 二进制在 Linux Wayland / foot 1.28 终端中运行生成：
+本目录包含 RKT 当前版本（v0.5.0）主要功能窗口的终端截图。截图由 release 二进制在 Linux Wayland / foot 1.28 终端中运行生成：
 
 - 宽屏截图：150 列 × 46 行（默认自动主题）
 - 窄屏布局截图：72 列 × 44 行
@@ -10,7 +10,7 @@
 
 | 文件 | 功能位置 | 说明 |
 | --- | --- | --- |
-| [main_wide_zh.png](main_wide_zh.png) | 主界面 / Tracker 编曲 | 宽屏完整界面：示波器、Pattern、简谱、硬件编码、歌曲与乐器、历史记录，含示例曲 |
+| [main_wide_zh.png](main_wide_zh.png) | 主界面 / Tracker 编曲 | 宽屏主界面：示波器、Pattern、简谱、硬件编码、歌曲与乐器、历史记录，含示例曲 |
 | [main_narrow_zh.png](main_narrow_zh.png) | 自适应布局 | 72 列窄屏垂直堆叠布局与自适应顶栏/底栏 |
 | [main_english.png](main_english.png) | 双语界面 | English 界面 |
 | [playing.png](playing.png) | 播放 | 播放状态、播放头、顶栏状态标签 |
@@ -18,8 +18,8 @@
 | [history_focus.png](history_focus.png) | 历史记录 | `Ctrl+3` 聚焦历史记录面板与上下文底栏提示 |
 | [fullscreen_scope.png](fullscreen_scope.png) | 示波器 | `F10` 全屏 8 通道示波器 |
 | [note_panel_notes.png](note_panel_notes.png) | 音符/效果代码面板 | 清空输入后实时显示全部支持的音符提示 |
-| [note_panel_instruments.png](note_panel_instruments.png) | 音符/效果代码面板 | 输入完整音符后显示全部乐器编码与名称 |
-| [note_panel_effects.png](note_panel_effects.png) | 音符/效果代码面板 | 输入完整乐器后显示全部效果类型与参数范围 |
+| [note_panel_instruments.png](note_panel_instruments.png) | 音符/效果代码面板 | 音符输入完成后显示全部乐器编码与名称 |
+| [note_panel_effects.png](note_panel_effects.png) | 音符/效果代码面板 | 乐器输入完成后显示全部效果类型与参数范围 |
 | [tab_search.png](tab_search.png) | Tab 搜索面板 | 字段表头、单行结果、零基行号与横向滚动布局 |
 | [shortcut_help.png](shortcut_help.png) | 当前窗口帮助 | `Ctrl+F12` 可搜索帮助面板（示例搜索 F8） |
 | [tutorial.png](tutorial.png) | 内置教程 | `F12` 双语 13 页教程 |

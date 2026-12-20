@@ -20,85 +20,39 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-RKT (RUST-KEYGEN-TUI) — keygen / cracktro tracker, multi-chip synthesizer & oscilloscope
-RKT（RUST-KEYGEN-TUI）— 8 通道注册机风格跟踪器、多芯片合成器与实时示波器
+RKT (RUST-KEYGEN-TUI) — 8-channel terminal tracker, software synthesizer & oscilloscope
+RKT（RUST-KEYGEN-TUI）— 8 通道终端 Tracker、软件合成器与示波器
 
 USAGE / 用法:
     rkt [OPTIONS]
 
 OPTIONS / 选项:
-    --demo                 Load the built-in 'Neon Keygen' demo tune (default)
-    --new                  Start with an empty pattern and default instruments
-    --no-audio             Silent playback mode (scope & clock still run)
-    --lang <auto|zh|en>    Interface language / 界面语言（默认读取配置或系统 locale）
-    --load <FILE>          Open/import a supported file (or alias --import)
-                           JSON / MOD / XM / IT / WAV / MP3 / VGM (RKT metadata)
-    --export-wav <FILE>    Render 16-bit stereo 44.1 kHz WAV and exit
-    --export-mod <FILE>    Export 8-channel (8CHN) MOD and exit
-    --export-xm <FILE>     Export FastTracker II XM and exit
-    --export-it <FILE>     Export Impulse Tracker IT and exit
-    --export-vgm <FILE>    Export VGM chip music (YM3812/AY8910/SN76489/GB/NES)
-    --export-mp3 <FILE>    Render WAV then encode MP3 with ffmpeg/lame
-    --save-project <FILE>  Save project JSON and exit
-    --export-all <DIR>     Export json/wav/mod/xm/it/vgm/mp3 into DIR
-    -h, --help             Show this help
+    --demo                 Load built-in demo tune 'Neon Keygen' (default) / 载入内置示例曲（默认）
+    --new                  Start with an empty project / 新建空白工程
+    --no-audio             Disable audio output process (rendering & scopes still run) / 静音运行
+    --lang <auto|zh|en>    UI language (default: config or locale) / 界面语言
+    --load <FILE>          Open/import JSON/MOD/XM/IT/WAV/MP3/VGM (alias: --import) / 打开或导入
+    --export-wav <FILE>    Render 16-bit stereo 44.1 kHz WAV and exit / 导出 WAV
+    --export-mod <FILE>    Export 8-channel (8CHN) MOD and exit / 导出 MOD
+    --export-xm <FILE>     Export FastTracker II XM and exit / 导出 XM
+    --export-it <FILE>     Export Impulse Tracker IT and exit / 导出 IT
+    --export-vgm <FILE>    Export VGM 1.71 register stream (embedded project) / 导出 VGM
+    --export-mp3 <FILE>    Render WAV then encode via ffmpeg/lame / 导出 MP3（需 ffmpeg 或 lame）
+    --save-project <FILE>  Save project JSON and exit / 保存 JSON 工程
+    --export-all <DIR>     Export json/wav/mod/xm/it/vgm/mp3 into DIR / 导出全部格式
+    -h, --help             Show this help / 显示本帮助
 
-TUI HOTKEYS / 快捷键 (per RKT-快捷键和功能.md; detail + canceled list: HELP.md):
-    Global / 全局:
-    Esc              close panel / cancel operations / 关闭面板·取消操作
-    F1 / Ctrl+N      new project / 新建项目
-    F2 / Ctrl+O      open / import / 打开导入
-    F3 / Ctrl+S      save / save as / 保存·另存为
-    F4 / Ctrl+Q      close project (prompt save / project history / exit confirm) / 关闭项目
-    F5 / Ctrl+R      reset project defaults (theme + layout) / 重置默认
-    F6 / Ctrl+E      rename project / 重命名项目
-    F7 / Ctrl+D      export panel JSON/WAV/MOD/XM/IT/VGM/MP3/ALL / 导出面板
-    F8 / Ctrl+L      loop playback on/off / 循环播放
-    F9 / Ctrl+K      scope mode cycle / 示波器模式
-    F10 / Ctrl+P     fullscreen scopes / 全屏示波器
-    F11 / Ctrl+U     language cycle / 语言切换
-    F12 / ?          tutorial / 教程
-    Ctrl+F12 / Ctrl+? window help search & execute / 当前窗口帮助搜索执行
-    Ctrl+1/2/3       focus Pattern / Song & Instrument / History / 聚焦窗口
-    Ctrl+8           maximize focused window / 最大化当前窗口
-    Ctrl+9           cycle theme (saved) / 切换主题并保存
-    Ctrl+0           layout edit: arrows resize focused window, Alt+arrows swap neighbors; fallback Alt+0/Ctrl+Shift+0 / 布局调整：方向键缩放，Alt+方向对调
-    h/← l/→ k/↑ j/↓  move / adjust value in other panels / 移动·调整数值
-    Ctrl+C           emergency quit (not in spec; listed in HELP.md) / 应急退出
-    Pattern / 编曲:
-    1-7              jianpu note entry / 简谱输入
-    8 / 9            record loop range start / end / 循环段落起止
-    0                OFF / 休止
-    Enter            note/effect code panel (e.g. C-404445) / 音符效果代码面板
-    \\               key audition on/off / 按键发声
-    Tab              search panel: header row + single-line values; ←→ scroll on overflow; ↑↓ select; Enter jumps; Tab auditions selected once; Esc closes / 搜索·字段标题·单行结果·←→横向滚动·↑↓选择·Enter跳转·Tab单次试听
-    = / -            BPM + / - / BPM 增减
-    u / d            cell note octave + / - / 当前格八度
-    Backspace        delete note keep effect / 删音符保留效果
-    Del              clear cell incl effect / 清格含效果
-    x / o            delete row / insert row below / 删除行·下方插入行
-    q / e            previous / next section / 上一·下一章节
-    [ / ]            delete section / insert section after / 删除·新增章节
-    Space            play/stop (loop range aware) / 播放停止
-    f / g            audition cell / row / 试听格·行
-    s                mute/unmute channel / 通道静音
-    z / t            undo / redo history / 历史回滚·恢复
-    c / v            app clipboard copy / paste cell / 复制·粘贴格
-    , / .            section speed - / + / 章节速度
-    b                cycle channel engine + audition / 切通道引擎试听
+TUI / 交互界面:
+    rkt without export options starts the editor. All panels are embedded in the terminal UI.
+    F12 / ? opens the built-in 13-page tutorial; Ctrl+F12 / Ctrl+? opens searchable window help.
+    F1-F12: new/open/save/close/reset/rename/export/loop/scope/fullscreen/language/help.
+    Ctrl+1/2/3 focus Pattern / Song & Instrument / History; Ctrl+8 maximize; Ctrl+9 theme.
+    Ctrl+0 layout edit (arrows resize, Alt+arrows swap neighbors; fallback Alt+0 / Ctrl+Shift+0).
+    Pattern: 1-7 jianpu, 0 OFF, Enter code panel, Tab search, Space play, f/g audition, s mute,
+    z/t undo/redo, x/o row delete/insert, q/e section, [ ] delete/insert section, b channel engine.
+    Full shortcut tables, implementation notes and limits: HELP.md / in-app help.
 
-REMOVED / 已取消快捷键（完整清单与待调整项见 HELP.md）:
-    Old F1 tutorial · F3-F8/F11 per-format export · F9 lang · F10 scope · F12 fullscreen
-    Old Tab focus cycle · l loop · Ctrl+Z/Y undo/redo · Ctrl+N pattern · Ctrl+D duplicate
-    Old Ctrl+E new project · Ctrl+W close · Ctrl+B sections · Ctrl+T shortcuts · Ctrl+X clear
-    All old Alt+* shortcuts (Alt+P/J/G/E/D/T/N/M/X/1-6/8/9 ...) · keyboard piano keys · #/b prefixes
-
-SYNTH ENGINES / 合成引擎:
-    Pulse, Triangle, Saw, Noise, FM 2-op, AdLib/OPL2 FM, C64 SID (pulse/saw/tri/noise),
-    Game Boy (pulse/triangle/noise), NES (pulse/triangle/noise), PC Speaker,
-    Sample/PCM sampler (for imported MOD/XM/IT samples and WAV/MP3 audio).
-
-EXAMPLES:
+EXAMPLES / 示例:
     rkt
     rkt --lang zh
     rkt --new --no-audio
