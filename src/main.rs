@@ -1,5 +1,6 @@
 mod audio;
 mod export;
+mod filecmd;
 mod i18n;
 mod import;
 mod shortcuts;

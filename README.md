@@ -82,7 +82,14 @@ RKT 是一个在终端中运行的 **8 通道 Tracker 音乐编辑器 / 芯片�
 
 ### 文件、配置与项目历史
 
-- `F2` 输入文件路径导入（相对/绝对/`~`），无图形文件浏览器；`F3` 保存/另存为 JSON；`F4` 关闭项目（有未保存修改时询问；有内存项目历史时返回上一个项目；无历史则退出确认）；`F6` 仅修改项目名称/导出 slug，不重命名磁盘文件。
+- `F2` 打开/导入面板：直接输入文件路径（相对/绝对/`~`）回车打开；也可在面板内执行文件命令查找、切换目录并调整权限，无需离开界面：
+  - `ls [-a] [PATH]`：列出目录项（权限、大小、名称；目录名以 `/` 结尾）；`ls PATH` 可查看文件属性。
+  - `cd [DIR]`：切换面板当前目录（支持 `~`、`..`、相对/绝对路径；无参数返回 `$HOME`）；`pwd` 显示当前目录。
+  - `chmod [-R] MODE PATH...`：修改权限；支持八进制（`644`、`755` 等，含 4 位特殊位）和符号模式（`+r`、`u+x`、`go-w`、`a+rw` 等）；`-R` 递归目录。
+  - `help`：在面板内显示命令摘要。
+  - 面板内快捷键：`Tab` 补全当前路径；`↑/↓` 命令历史；`PgUp/PgDn` 滚动命令输出；`Enter` 执行命令或打开路径；`Esc` 取消。
+  - 相对路径以面板当前目录为基准解析；`cd` 只改变该面板的目录上下文，不改变程序进程 cwd；命令不使用 shell，不支持通配符、管道、重定向、`sudo` 或任意命令执行。
+- `F3` 保存/另存为 JSON；`F4` 关闭项目（有未保存修改时询问；有内存项目历史时返回上一个项目；无历史则退出确认）；`F6` 仅修改项目名称/导出 slug，不重命名磁盘文件。
 - 项目历史为内存快照栈（最多 32 个；打开/新建前压入当前项目），不保存历史编辑时间线。
 - `F5` 重置当前工程为默认值，并重置主题与布局（删除 `layout.json`）；语言偏好保留。
 - 配置路径：`$XDG_CONFIG_HOME/rkt/` 或 `~/.config/rkt/`：
@@ -183,9 +190,9 @@ rkt --export-wav FILE       无界面导出 WAV（另有 --export-mod/-xm/-it/-v
 | --- | --- | --- |
 | ![导出格式面板](docs/screenshots/export_panel.png) | ![内置教程](docs/screenshots/tutorial.png) | ![当前窗口帮助](docs/screenshots/shortcut_help.png) |
 
-| 导入文件路径输入 | 重命名项目 | 关闭/保存确认 |
-| --- | --- | --- |
-| ![导入文件路径输入](docs/screenshots/file_prompt.png) | ![重命名项目](docs/screenshots/rename_prompt.png) | ![关闭/保存确认](docs/screenshots/close_prompt.png) |
+| 打开/导入文件面板 | 面板内文件命令 cd + ls | 重命名项目 | 关闭/保存确认 |
+| --- | --- | --- | --- |
+| ![打开/导入文件面板](docs/screenshots/file_prompt.png) | ![面板内文件命令](docs/screenshots/file_commands.png) | ![重命名项目](docs/screenshots/rename_prompt.png) | ![关闭/保存确认](docs/screenshots/close_prompt.png) |
 
 ![五套主题](docs/screenshots/themes.png)
 

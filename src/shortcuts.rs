@@ -15,7 +15,7 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 rows: vec![
                     ("Esc", "有面板时关闭当前面板；否则停止或取消当前操作"),
                     ("F1 / Ctrl+N", "新建项目（恢复默认工程设置；当前项目压入内存历史）"),
-                    ("F2 / Ctrl+O", "输入路径打开或导入支持的文件"),
+                    ("F2 / Ctrl+O", "输入路径打开或导入文件；面板内支持 ls/cd/pwd/chmod/help 命令、Tab 路径补全、↑/↓ 历史、PgUp/PgDn 输出滚动"),
                     ("F3 / Ctrl+S", "保存或另存为 JSON 工程"),
                     ("F4 / Ctrl+Q", "关闭当前项目：保存提示；有项目历史则返回上一项目；否则退出确认/新建空白"),
                     ("F5 / Ctrl+R", "重置当前工程、主题与布局为默认；保留语言偏好"),
@@ -82,7 +82,7 @@ pub fn groups(lang: Lang) -> Vec<Group> {
                 rows: vec![
                     ("Esc", "close active panel; otherwise stop or cancel current operation"),
                     ("F1 / Ctrl+N", "new project (default project settings; current project pushed to in-memory history)"),
-                    ("F2 / Ctrl+O", "open or import a supported file by path"),
+                    ("F2 / Ctrl+O", "open or import a file by path; prompt supports ls/cd/pwd/chmod/help commands, Tab path completion, ↑/↓ history, PgUp/PgDn output scroll"),
                     ("F3 / Ctrl+S", "save or save as JSON project"),
                     ("F4 / Ctrl+Q", "close project: save prompt; restore project history if present; otherwise exit confirmation/new blank"),
                     ("F5 / Ctrl+R", "reset project, theme and layout to defaults; keep language preference"),

@@ -30,7 +30,7 @@ const ZH: &[(&str, &str)] = &[
         r#"字母快捷键忽略大小写；斜线两侧为等价键。
   Esc                 关闭当前面板；否则停止或取消当前操作
   F1 / Ctrl+N         新建项目
-  F2 / Ctrl+O         输入路径打开或导入文件
+  F2 / Ctrl+O         输入路径打开或导入文件；面板内可用 ls/cd/pwd/chmod/help 命令与 Tab 补全
   F3 / Ctrl+S         保存 / 另存为 JSON 工程
   F4 / Ctrl+Q         关闭项目（保存提示、项目历史或退出确认）
   F5 / Ctrl+R         重置工程、主题与布局为默认
@@ -187,7 +187,14 @@ const ZH: &[(&str, &str)] = &[
     ),
     (
         "文件操作与项目历史",
-        r#"F2 打开/导入：输入文件路径（相对/绝对/~），无图形文件浏览器。
+        r#"F2 打开/导入：输入文件路径（相对/绝对/~）回车打开；无图形文件浏览器。
+面板内文件命令（不离开界面，相对路径基于面板当前目录，cd 不改变进程 cwd）：
+  ls [-a] [PATH]              列出权限/大小/名称（目录以 / 结尾）
+  cd [DIR]                    切换面板当前目录（支持 ~、..；无参数返回 HOME）
+  pwd                         显示当前目录
+  chmod [-R] MODE PATH...     修改权限，如 chmod 644 file、chmod +r file、chmod -R u+rwx dir
+  help                        显示命令帮助
+  Tab 补全路径；↑/↓ 命令历史；PgUp/PgDn 滚动输出；不调用 shell（无通配符/管道/任意命令）。
 F3 保存/另存为：保存 JSON 工程（ProjectFile version 1, app "rkt"）。
 F4 关闭：
   有未保存修改时提示 保存并关闭 / 不保存并关闭 / 取消；
@@ -283,7 +290,7 @@ Current limits:
         r#"Letter shortcuts are case-insensitive; keys separated by "/" are equivalents.
   Esc                 close active panel; otherwise stop or cancel current operation
   F1 / Ctrl+N         new project
-  F2 / Ctrl+O         open or import a file by path
+  F2 / Ctrl+O         open or import a file by path; inside prompt: ls/cd/pwd/chmod/help commands and Tab completion
   F3 / Ctrl+S         save / save as JSON project
   F4 / Ctrl+Q         close project (save prompt, project history or exit confirmation)
   F5 / Ctrl+R         reset project, theme and layout to defaults
@@ -441,7 +448,14 @@ Themes:
     ),
     (
         "Files and Project History",
-        r#"F2 open/import: enter a file path (relative/absolute/~); no GUI file browser.
+        r#"F2 open/import: enter a file path (relative/absolute/~) and press Enter; no GUI file browser.
+File commands inside the prompt (prompt-local cwd; cd does not change process cwd):
+  ls [-a] [PATH]              list mode/size/name (directories end with /)
+  cd [DIR]                    change prompt directory (~, ..; no arg => HOME)
+  pwd                         print current directory
+  chmod [-R] MODE PATH...     adjust permissions, e.g. chmod 644 file, chmod +r file, chmod -R u+rwx dir
+  help                        show command summary
+  Tab completes paths; ↑/↓ command history; PgUp/PgDn scroll output; no shell (no globs/pipes/arbitrary commands).
 F3 save/save as: writes JSON project (ProjectFile version 1, app "rkt").
 F4 close:
   Unsaved changes prompt Save & Close / Discard & Close / Cancel;
